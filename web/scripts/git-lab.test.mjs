@@ -14,6 +14,13 @@ const processEnvironment = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")),
 );
 
+// Git for Windows rejects the Windows null device as a configuration path.
+// Keep an actual empty file outside the test repos, including for clones.
+const configDir = await mkdtemp(path.join(os.tmpdir(), "git-lab-config-"));
+test.after(() => rm(configDir, { recursive: true, force: true }));
+const globalConfig = path.join(configDir, "empty.gitconfig");
+await fsWriteFile(globalConfig, "");
+
 async function runGit(args, cwd, { input, env = {} } = {}) {
   const result = exec("git", args, {
     cwd,
@@ -21,7 +28,7 @@ async function runGit(args, cwd, { input, env = {} } = {}) {
       ...processEnvironment,
       LC_ALL: "C",
       GIT_ALLOW_PROTOCOL: "file",
-      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_GLOBAL: globalConfig,
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_ATTR_NOSYSTEM: "1",
       GIT_TERMINAL_PROMPT: "0",
@@ -363,12 +370,19 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     const midHead = await runGit(['rev-parse', 'HEAD'], repo);
     assert.notEqual(midHead.stdout.trim(), v5.stdout.trim(), 'bisect 应把 HEAD 切到中间候选');
     const expectedBad = (await runGit(['rev-parse', 'main~2'], repo)).stdout.trim();
-    let report = '';
-    for (let tries = 0; tries < 5 && !report.includes('is the first bad commit'); tries++) {
+    // 各版本的提示语及引号不同。排除所有已知良好提交及其祖先，
+    // 最后仅剩的候选必须是首次出现 BUG 的 v3。
+    let candidates;
+    for (let tries = 0; tries < 5; tries++) {
       const current = await readLf(path.join(repo, 'v.txt'));
-      report = (await runGit(['bisect', current.includes('BUG') ? 'bad' : 'good'], repo)).stdout;
+      await runGit(['bisect', current.includes('BUG') ? 'bad' : 'good'], repo);
+      const remaining = await runGit([
+        'rev-list', 'refs/bisect/bad', '--not', '--glob=refs/bisect/good-*',
+      ], repo);
+      candidates = remaining.stdout.trim().split(/\s+/);
+      if (candidates.length === 1) break;
     }
-    assert.ok(report.includes(expectedBad + ' is the first bad commit'), report);
+    assert.deepEqual(candidates, [expectedBad]);
     await runGit(['bisect', 'reset'], repo);
     const afterReset = await runGit(['rev-parse', 'HEAD'], repo);
     assert.equal(afterReset.stdout.trim(), v5.stdout.trim(), 'bisect reset 应回到原始分支');
