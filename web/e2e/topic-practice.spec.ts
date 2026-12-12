@@ -110,7 +110,21 @@ test("主动查看解析不会产生正确记录，备份可在全新浏览器�
     await expect(review(other)).toHaveCount(0);
     await other.getByRole("button", { name: "数据与备份", exact: true }).click();
     await other.getByLabel("选择学习备份文件").setInputFiles({ name: "topic.json", mimeType: "application/json", buffer });
-    await other.getByRole("button", { name: "确认合并学习记录" }).click();
+    // 捕获弹窗关闭时的状态。只等“已保存”可能误读导入前的成功提示。
+    const confirm = other.getByRole("button", { name: "确认合并学习记录" });
+    const atClose = await confirm.evaluateHandle((button) => {
+      const result = { status: "" };
+      const observer = new MutationObserver(() => {
+        if (button.isConnected) return;
+        observer.disconnect();
+        result.status = document.querySelector(".topbar .save-status")?.textContent?.trim() ?? "";
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      return result;
+    });
+    await confirm.click();
+    await expect(confirm).toHaveCount(0);
+    expect((await atClose.jsonValue()).status).toBe("正在保存");
     await saved(other);
     await other.reload();
     await expect(review(other)).toContainText("待复习 2 题");

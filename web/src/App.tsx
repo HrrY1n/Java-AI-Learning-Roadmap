@@ -108,7 +108,7 @@ function getRoute(): Route {
 }
 
 // 根组件：载入 IndexedDB 快照后，变更经 change 统一打时间戳，
-// 180ms 防抖保存并用 sequence 忽略过期回写；加载失败时保留页面内容供导出。
+// 输入防抖 180ms，导入直接排队写入。加载失败时保留页面内容供导出。
 export default function App() {
   const [route, setRoute] = useState(getRoute);
   const [state, setState] = useState(createInitialState);
@@ -127,11 +127,17 @@ export default function App() {
   const [toast, setToast] = useState("");
   const main = useRef<HTMLElement>(null);
   const sequence = useRef(0);
+  const restoring = useRef(false);
   const loadedSnapshot = useRef<LearningState | null>(null);
   const dark =
     state.theme === "dark" || (state.theme === "system" && systemDark);
+  // 与内容同步更新提示，避免新画面短暂沿用上一份快照的“已保存”。
+  const beginChange = (writable: boolean) => {
+    sequence.current += 1;
+    setSaveStatus(writable ? "正在保存" : "尚未保存");
+  };
   const change: Change = (recipe) => {
-    setSaveStatus(canSave ? "正在保存" : "尚未保存");
+    beginChange(canSave);
     setState((current) => ({ ...recipe(current), updatedAt: timestamp() }));
   };
 
@@ -215,19 +221,29 @@ export default function App() {
     // 读取并展示同一份快照无需写入，否则只读标签也会抢占 revision。
     if (!ready || !canSave || state === loadedSnapshot.current) return;
     loadedSnapshot.current = null;
-    const current = ++sequence.current;
-    setSaveStatus("正在保存");
-    const timer = setTimeout(() => {
+    const current = sequence.current;
+    const save = () => {
       saveState(state)
         .then(() => {
-          if (sequence.current === current) setSaveStatus("已保存到此浏览器");
+          if (sequence.current !== current) return;
+          setSaveStatus("已保存到此浏览器");
+          if (restoring.current) {
+            restoring.current = false;
+            setToast("学习记录已恢复并保存到此浏览器。");
+          }
         })
         .catch((error: unknown) => {
+          restoring.current = false;
           setStorageError(String(error));
           setSaveStatus("保存失败");
           setCanSave(false);
         });
-    }, 180);
+    };
+    if (restoring.current) {
+      save();
+      return;
+    }
+    const timer = setTimeout(save, 180);
     return () => clearTimeout(timer);
   }, [state, ready, canSave]);
   useEffect(() => {
@@ -559,10 +575,12 @@ export default function App() {
           state={state}
           onClose={() => setDataDialog(false)}
           onImport={(incoming) => {
+            beginChange(true);
+            restoring.current = true;
+            setToast("");
             setState(incoming);
             setStorageError("");
             setCanSave(true);
-            setToast("学习记录已恢复，正在写入本地数据库。");
           }}
           notify={setToast}
         />
