@@ -15,6 +15,7 @@ export interface PracticeProps {
 
 export function TopicReview({ state }: { state: LearningState }) {
   const { total, attempted, correct, queue, next } = topicReview(state);
+  if (!attempted && !queue.length) return null;
   const first = queue[0] ?? next;
   return (
     <section className="topic-review" aria-label="专题复习">
@@ -26,7 +27,7 @@ export function TopicReview({ state }: { state: LearningState }) {
           </a>
         )}
       </div>
-      <p>已答 {attempted} / {total}　按每题最后一次作答，答对 {correct} 题　待复习 {queue.length} 题</p>
+      <p>已答 {attempted} / {total}　上次答对 {correct} 题　待复习 {queue.length} 题</p>
       {queue.length ? (
         <details open={queue.length <= 4}>
           <summary>查看待复习课程</summary>
@@ -34,9 +35,7 @@ export function TopicReview({ state }: { state: LearningState }) {
             <a key={id} href={href}><span>{title}</span><small>{reason}</small></a>
           ))}
         </details>
-      ) : (
-        <small>上次答错的题、只看过解析的题和自己标记的课会出现在这里。</small>
-      )}
+      ) : null}
     </section>
   );
 }

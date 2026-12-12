@@ -34,11 +34,6 @@ async function makeRepo({ stage02State = "published", withRegistry = true } = {}
     `# 进度\n\n| Stage | 状态 | 审计证据 | 缺口 |\n| --- | --- | --- | --- |\n${progressRows}\n`,
     "utf8",
   );
-  await writeFile(
-    path.join(repoRoot, "public-plan.md"),
-    "# 计划\n\n## CURRENT\n\n1. 示例任务一。\n2. 示例任务二。\n\n## NEXT\n\n1. 后续。\n",
-    "utf8",
-  );
 
   await mkdir(path.join(repoRoot, "stages/stage02_java_oop/deep_dives/01_encapsulation/com/x"), {
     recursive: true,
@@ -96,11 +91,6 @@ async function makeRepo({ stage02State = "published", withRegistry = true } = {}
   await writeFile(
     path.join(contentRoot, "documents.json"),
     JSON.stringify({ documents: [] }, null, 2),
-    "utf8",
-  );
-  await writeFile(
-    path.join(contentRoot, "workspace.json"),
-    JSON.stringify({ currentTaskRoutes: [], reviewPicks: [] }, null, 2),
     "utf8",
   );
 

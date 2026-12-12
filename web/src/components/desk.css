@@ -1,0 +1,198 @@
+/* 工作台、全局工具和练习切换。主操作用朱红，纸张与代码色沿用阅读页。 */
+.desk-theme,
+.desk-place,
+.desk-action,
+.desk-action span,
+.desk-columns header,
+.desk-columns header a,
+.desk-row,
+.drill-controls,
+.drill-select,
+.drill-lab-heading {
+  display: flex;
+  align-items: center;
+}
+.desk-theme {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  gap: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.desk-theme:hover { background: var(--surface-soft); color: var(--ink); }
+.breadcrumb > strong { font-size: 14px; }
+.desk { margin: 0 auto; max-width: 1130px; overflow-wrap: anywhere; }
+.desk-lead {
+  display: grid;
+  grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: clamp(32px,3.2vw,52px) 2% clamp(32px,3.2vw,52px) 5%;
+  background: linear-gradient(110deg,var(--surface) 9%,var(--st-sheet) 92%);
+}
+.desk-place {
+  color: var(--st-pine);
+  font-weight: 600;
+  font-size: 14px;
+  gap: 10px;
+  letter-spacing: .04em;
+}
+.desk-place span { opacity: .45; }
+.desk-lead h1 {
+  font-size: clamp(32px,3.3vw,48px);
+  line-height: 1.26;
+  margin: 18px 0 14px;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.desk-lead-text p {
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.desk-lead .studio-art { max-height: 262px; }
+.desk-action { gap: 16px; margin-top: 30px; flex-wrap: wrap; }
+.desk-action span { font-size: 13px; color: var(--st-pine); gap: 5px; }
+.desk-action .button { padding-inline: 24px; min-height: 49px; gap: 18px; font-size: 16px; }
+.desk-columns {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: clamp(30px,5vw,74px);
+  padding: 0 1%;
+  margin-top: 40px;
+}
+.desk-columns header {
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.desk-columns h2 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; }
+.desk-columns header a { gap: 5px; font-size: 13px; color: var(--muted); min-height: 32px; }
+.desk-row {
+  min-height: 82px;
+  gap: 16px;
+  padding: 15px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.desk-info { display: grid; flex: 1; gap: 2px; }
+.desk-info strong { font-size: 16px; font-weight: 600; line-height: 1.55; }
+.desk-info small { font-size: 12px; line-height: 1.6; color: var(--muted); }
+.desk-icon, .desk-ordinal {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  border-radius: 12px;
+}
+.desk-icon { color: var(--st-pine); background: var(--st-mint); }
+.desk-exercise .desk-icon { color: var(--accent); background: var(--accent-soft); }
+.desk-row:last-child .desk-icon { color: var(--warning); background: var(--warning-bg); }
+.desk-ordinal { font: 600 15px var(--mono); color: var(--accent); background: var(--surface-soft); }
+.desk-row > svg { color: var(--faint); }
+.desk-columns a:is(:hover,:focus-visible),
+.desk-row:is(:hover,:focus-visible) > svg { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .desk-row > svg, .desk-action a svg { transition: transform .18s ease-out; }
+  .desk-row:hover > svg, .desk-action a:hover svg { transform: translateX(4px); }
+}
+.page-practice.main-content { max-width: 950px; }
+.drill-controls {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.drill-controls .tabs { border: none; margin: 0; }
+.drill-controls .tabs > button { min-height: 56px; font-size: 15px; }
+.drill-controls .tabs > button > span { font-size: 12px; }
+.drill-controls .tabs > button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.drill-select {
+  position: relative;
+  flex-shrink: 0;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 44px;
+  padding-inline: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 550;
+}
+.problem-pane .lab-lessons, .problem-pane .reference-access {
+  margin: 14px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.problem-pane details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.problem-pane details[open] > summary svg { transform: rotate(180deg); }
+.problem-pane .problem-links { margin-top: 4px; }
+.drill-select:hover { border-color: var(--faint); }
+.drill-select:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.drill-select select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px; }
+.drill-lab-heading { gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+.drill-lab-heading .button, .drill-lab-heading .drill-select { min-height: 44px; border-radius: 30px; }
+.drill-lab-heading h1, .drill-content h1 {
+  font-size: clamp(26px,2.5vw,34px);
+  letter-spacing: -.025em;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.drill-lab-heading h1 { flex: 1 1 270px; margin: 0 auto 0 0; }
+.drill-content h1 { margin: 0 0 18px; }
+.drill-content h1 span { font: 600 .7em var(--mono); margin-right: 12px; color: var(--accent); }
+.document-page > .source-path { border-top: 1px solid var(--line); margin: 28px 0 0; padding-top: 18px; }
+@media (max-width: 1100px) {
+  .desk-row { gap: 10px; min-height: 78px; }
+  .desk-info strong, .desk-lead-text p { font-size: 15px; }
+}
+@media (max-width: 699px) {
+  /* 固定导航始终在屏幕底端，给最后一个可操作项留出完整的点击空间。 */
+  html { scroll-padding-bottom: calc(67px + env(safe-area-inset-bottom)); }
+  .app-area { padding-bottom: calc(63px + env(safe-area-inset-bottom)); }
+  .breadcrumb > strong { font-size: 13px; }
+  .main-content.page-home { padding: 14px 16px 16px; }
+  .desk-lead { display: block; padding: 20px; border-radius: 15px; }
+  .desk-place { font-size: 12px; gap: 6px; }
+  .desk-lead .studio-art { width: min(42%,166px); position: absolute; top: 7px; right: 0; z-index: -1; }
+  .desk-lead h1 { font-size: clamp(23px,6.8vw,32px); margin: 13px 0 20px; }
+  .desk-place, .desk-lead h1 { max-width: 60%; }
+  .desk-long .studio-art { width: min(36%,121px); top: 2px; }
+  .desk-long h1 { max-width: none; margin: 34px 0 12px; text-wrap: pretty; }
+  .desk-lead-text p { font-size: 14px; line-height: 1.75; }
+  .desk-action { margin-top: 15px; gap: 10px; }
+  .desk-action .button { padding-inline: 18px; gap: 10px; min-height: 44px; font-size: 14px; }
+  .desk-columns { grid-template-columns: 1fr; gap: 17px; margin-top: 16px; }
+  .desk-columns header { padding-bottom: 8px; }
+  .desk-columns header a { min-height: 40px; }
+  .desk-columns h2 { font-size: 18px; }
+  .desk-row { min-height: 52px; padding: 8px 0; gap: 13px; }
+  .desk-row:last-child { border-bottom: 0; }
+  .desk-ordinal, .desk-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 13px; }
+  .drill-lab-heading h1 { flex-basis: 100%; }
+  .drill-controls .tabs { gap: 12px; }
+  .drill-controls .tabs > button { font-size: 13px; gap: 4px; }
+  .drill-controls .tabs > button > span { font-size: 10px; }
+  .drill-controls .drill-select { font-size: 13px; padding-inline: 8px; gap: 4px; }
+}
+@media (max-width: 359px) {
+  .desk-lead { padding-inline: 15px; }
+  .desk-place { font-size: 11px; }
+  .desk-action span { font-size: 11px; }
+  .drill-controls .drill-select > svg:first-child { display: none; }
+}

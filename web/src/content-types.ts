@@ -126,13 +126,6 @@ export interface ReferenceResource {
   url: string;
 }
 
-export interface WorkspaceConfig {
-  /** 工作台 CURRENT 任务逐项对应的站内路由 */
-  currentTaskRoutes: string[];
-  /** 首页『值得再看一遍』推荐（课程 ID + 展示文案） */
-  reviewPicks: Array<{ id: string; label: string }>;
-}
-
 export type TopicStatus = "published" | "building" | "materials" | "planned";
 
 export interface BookReference {
@@ -250,10 +243,7 @@ export interface Catalog {
   modifications: Modification[];
   stages: Stage[];
   documents: SourceDocument[];
-  currentTasks: string[];
   references: ReferenceResource[];
-  /** 工作台固定入口配置（V1.2 起提供） */
-  workspace: WorkspaceConfig;
   /** V1.4 新增：专题学习体系 */
   topics: Topic[];
   /** V1.4 新增：On Java 8 补充关联 */

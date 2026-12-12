@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { resolve } from "node:path";
 
 const artifacts = resolve(
-  process.env.LAB_ARTIFACT_DIR || "../docs/javaroadmap_lab/artifacts",
+  process.env.LAB_ARTIFACT_DIR || "test-artifacts/local",
 );
 
 export default defineConfig({

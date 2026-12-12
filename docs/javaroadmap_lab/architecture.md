@@ -25,10 +25,10 @@ flowchart LR
 
 | 路径 | 责任 |
 | --- | --- |
-| `web/src/App.tsx` | 工作台、路线、课程、预测/修改、实验室、复盘与主要状态协调 |
+| `web/src/App.tsx` | 路由与状态协调、预测与修改、编程实验室、备份 |
 | `web/src/catalog.ts` | 课程数据入口及源路径到页面的导航 |
 | `web/src/content-types.ts` | 课程、练习、案例、预测、Stage 与来源文档契约 |
-| `web/src/components/` | Markdown、代码显示、对话框、桌面与轻量编辑器 |
+| `web/src/components/` | 工作台、路线、课程、专题、训练工坊、学习记录、编辑器和共用控件 |
 | `web/src/lib/learning-store.ts` | IndexedDB、数据校验、备份合并、实测记录关联 |
 | `web/src/lib/services.ts` | 预测判定、源码 SHA-256、课程导师、执行器与真实模型接口 |
 | `web/scripts/generate-content.mjs` | 原资产读取、少量教学桥元数据、关联检查与构建数据 |

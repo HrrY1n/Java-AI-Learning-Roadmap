@@ -8,7 +8,7 @@
 
 ## 环境与启动
 
-需要 Node.js **22.12 或更新版本**及 npm。阅读、预测、编辑、备份不依赖 JDK 或外部 API；本地运行自己的 Java 需要可用的 JDK，课程继续采用完整 `public static void main(String[] args)` 与显式包声明。
+需要 Node.js **24.x**（推荐，与 CI 一致）及 npm。阅读、预测、编辑、备份不依赖 JDK 或外部 API；本地运行自己的 Java 需要可用的 JDK，课程继续采用完整 `public static void main(String[] args)` 与显式包声明。
 
 从仓库根目录执行。
 
@@ -36,7 +36,7 @@ npm run dev
 
 首页或侧栏可进入 [AI 时代如何学编程](../docs/AI时代如何学编程.md)。网页提供六个可交互案例，选错先给线索，答对后解释运行机制并提出迁移任务。未关联编程练习的课程可在“课程辅导”中按当前讲义逐步练习。
 
-1. 工作台从公开 `public-plan.md` 基线展示通用学习入口；“继续学习”恢复上次课程与阅读位置。
+1. 在工作台点“开始学习”进入第一课，之后点“继续学习”恢复上次阅读位置。侧栏“学习资料”里保留了[通用学习计划](../public-plan.md)。
 2. 阅读 day01–day06 或相关概念深化课，先预测再到本地运行原例；“已阅读”只是阅读记录。
 3. 进入“输出预测”填写真实输出，网站按确定答案判断；“条件修改”保留你的预测、观察与复盘。
 4. 实验室从 TODO 骨架开始，自己写核心逻辑。草稿自动存到当前浏览器，看到保存成功后再关闭页面。
@@ -45,9 +45,27 @@ npm run dev
 
 桌面默认 Monaco，手机默认轻量文本输入，可切换语法预览。编辑器提供 Java 语法高亮，**没有 Java 语言服务器、语义补全、编译器或浏览器 JVM**。完整参考源码需要明确确认后加载，不会替换草稿；查看会记录，历史参考的边界缺口另有说明。
 
+## 训练工坊的本地验证
+
+打开[训练工坊](http://127.0.0.1:5173/#/studio/scores)，可在网页保存草稿、查看本题用例、下载 Java 文件。AI 提问提示在浏览器内生成，由你选择是否复制给外部工具，不需要 API 密钥。工坊用 `studio.scores` 等独立标识保存草稿和实测记录，原实验室的同名练习仍使用原来的记录。
+
+**从仓库根目录**在新终端执行。首次初始化时，以下两条 `init` 命令任选一条。第二条的文件路径替换为实际下载位置。
+
+```bash
+node web/scripts/studio.mjs init scores
+node web/scripts/studio.mjs init scores "下载目录/ScoreStatistics.java"
+```
+
+保存 `learning-local/src/com/javaroadmap/lab/stage01/scores/ScoreStatistics.java` 后运行 `node web/scripts/studio.mjs check scores`。题号也可以换为 `calculator`、`menu`、`refactor`。四题分别有 4、9、4、4 组固定输入，覆盖正常、边界和非法情形。工坊为成绩数组和重构提供标准输入适配，菜单按页面给出的固定格式输出。比较时统一换行，忽略行尾空格、制表符和一个末尾换行。行首空格和额外空行仍参与比较。
+
+- 在终端运行 `java -version`、`javac -version` 检查完整 JDK。CLI 优先使用 `JAVA_HOME`，否则使用 `PATH`。只运行自己编写、理解的源码。Java 子进程拥有当前用户权限，超时与输出上限不能隔离文件或网络访问。
+- 若导入提示已有草稿，在编辑器里比较下载文件与现有源码，再手动合并。编译失败先看终端诊断，本轮不会生成报告。编译成功但有用例失败时仍会生成报告，可核对对应输入、预期、stdout、stderr 和退出码。
+- 回到网页，在同一道题点击 **导入报告**，拖入或选择 `learning-local/<题号>.practice.json`。预览后确认合并。源码不同时先核对差异。报告包含本次运行的完整源码，`learning-local/` 已被 Git 忽略，另行下载或移动的文件也请按个人资料保存。用例通过只说明列出的行为符合约定，方法拆分的质量与取舍还需要自己解释。
+- **学习记录**优先推荐当前版本未通过的题，再考虑手动标记和到期练习。首次通过后隔 1 天复习。到期后再通过，间隔依次延长到 3、7、14 天。提前重复运行不会推迟复习。
+
 ## 专题怎么练
 
-进入“专题学习体系”，展开课程目录。每节都有一道自测题。可以先跳到题目写下自己的判断，也可以先读讲义再做。选错会先给线索，答对或主动看解析后，会显示推导和一个改变条件的新任务。把预测、实际结果和原因记在下方的复盘里。
+进入“专题学习”，展开课程目录。每节都有一道自测题。可以先跳到题目写下自己的判断，也可以先读讲义再做。选错会先给线索，答对或主动看解析后，会显示推导和一个改变条件的新任务。把预测、实际结果和原因记在下方的复盘里。
 
 | 想验证的问题 | 在本地打开课程，改变一个条件 |
 | --- | --- |
@@ -83,7 +101,7 @@ npm run check:build
 npm run preview
 ```
 
-首次运行浏览器测试时，若 Playwright 提示缺少浏览器，执行 `npx playwright install chromium`；系统浏览器或额外引擎的实际使用方式以 Playwright 配置和[验收记录](../docs/javaroadmap_lab/validation.md)为准。Java CLI 测试需要 `java` 与 `javac`；缺少 JDK 时相关测试的真实状态应保留在测试报告中。
+首次测试可用 `npx playwright install chromium` 安装浏览器。macOS 已安装 Edge 时，可以直接运行 `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e`，或给 `npm run test:pages` 设置同一变量。浏览器报告默认写入 `web/test-artifacts/`，可由 `LAB_ARTIFACT_DIR` 指定其他位置。Java 验证需要 `java` 和 `javac`。
 
 `npm test` 覆盖数据、服务、内容转换与本地验证工具；`test:e2e` 覆盖实际浏览器流程。`build` 先生成内容并执行严格 TypeScript 检查，再生成 `dist/`。生产预览默认是 [http://127.0.0.1:4173](http://127.0.0.1:4173)。请通过 HTTP 服务访问，不直接双击 `dist/index.html`。
 
@@ -112,7 +130,7 @@ bash scripts/verify_java.sh
 | `python scripts/check_links.py`（macOS 用 `python3`） | 仓库根 | 检查仓库 Markdown 相对链接 |
 | `git diff --check` | 仓库根 | 检查改动的空白与行尾问题 |
 
-网站 CI 在 Ubuntu / Windows / macOS（Node 24 + Temurin JDK 25）上运行类型检查、测试、生产构建与核心浏览器测试；Java 课程回归在 Windows / macOS（JDK 25，两台学习机的实际版本）运行，详见[验证脚本说明](../scripts/README.md)。push 到 `main` 且 `web/` 或 `stages/` 变化时由独立 Pages 工作流构建、部署并执行线上冒烟，README 与 `docs/` 纯文档改动不触发部署；完整配置见[工作流目录](../.github/workflows/)。
+网站 CI 在 Ubuntu / Windows / macOS（Node 24 + Temurin JDK 25）上运行类型检查、测试、生产构建与核心浏览器测试；Java 课程回归在 Windows / macOS（JDK 25，两台学习机的实际版本）运行，详见[验证脚本说明](../scripts/README.md)。推送到受保护的 `main` 时，`web/`、`stages/`、`docs/`、根目录 Markdown 或 Pages 工作流的变化会触发构建、部署和线上检查。详见 [Pages 工作流](../.github/workflows/pages.yml)。
 
 ## 静态部署
 

@@ -841,12 +841,6 @@ export async function buildCatalog({
     contentRoot,
     stageEntries,
   );
-  const plan = await readSource(repoRoot, "public-plan.md");
-  const currentSection = plan.split("## CURRENT")[1]?.split("## NEXT")[0] ?? "";
-  const currentTasks = [...currentSection.matchAll(/^\d+\.\s+(.+)$/gm)].map(
-    (match) => match[1],
-  );
-  const workspace = await readJson(contentRoot, "workspace.json");
   let topics = [];
   try {
     const rawTopics = await readJson(contentRoot, "topics.json");
@@ -950,12 +944,7 @@ export async function buildCatalog({
     modifications,
     stages,
     documents,
-    currentTasks,
     references,
-    workspace: {
-      currentTaskRoutes: workspace.currentTaskRoutes ?? [],
-      reviewPicks: workspace.reviewPicks ?? [],
-    },
     topics,
     onJavaLinks,
     booksIndex,

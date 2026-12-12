@@ -72,11 +72,11 @@ async function editor(page: Page) {
 
 test("正式子路径：首页、路线、目录与全部正式课程", async ({ page }) => {
   await open(page, "home");
-  await page.getByRole("link", { name: "继续学习", exact: true }).click();
+  await page.getByRole("link", { name: "开始学习", exact: true }).click();
   await expect(page).toHaveURL(/#\/lesson\/day01$/);
   await page.getByRole("button", { name: "课程目录", exact: true }).click();
   // V2.2：目录链接数改为随目录派生，课程数量不再手写——新增课程不会让 smoke 假红。
-  await expect(page.locator(".chapter-picker").getByRole("link")).toHaveCount(
+  await expect(page.locator(".chapter-picker a")).toHaveCount(
     catalog.lessons.length,
   );
   // 各 Stage 已发布课数仍显式钉住：数量变化意味着内容演进，必须在此处被看见。
@@ -90,7 +90,8 @@ test("正式子路径：首页、路线、目录与全部正式课程", async ({
     await open(page, `lesson/${lesson.id}`);
     await expect(page.getByRole("heading", { level: 1, name: lesson.title, exact: true })).toBeVisible();
     // 包名断言取自课程自身的 packageName，不再按 Stage 硬编码前缀。
-    await expect(page.locator(".lesson-code pre").first()).toContainText(
+    const entryFile = page.locator(".lesson-code").filter({ has: page.locator(".source-path", { hasText: lesson.codePath }) });
+    await expect(entryFile.locator("pre")).toContainText(
       `package ${lesson.packageName};`,
     );
     await saved(page);
@@ -98,15 +99,22 @@ test("正式子路径：首页、路线、目录与全部正式课程", async ({
   await open(page, "roadmap");
   await expect(page.locator(".stage-row")).toHaveCount(14);
   await open(page, "review");
-  await expect(page.locator(".notice")).toContainText("Stage 01 · 学习中");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("学习记录");
+  await expect(main.getByRole("heading", { name: "最近学习" })).toBeVisible();
+  await expect(main.locator(`a[href="#/lesson/${catalog.lessons.at(-1)!.id}"]`)).toHaveCount(1);
+  await expect(main.getByRole("link", { name: "查看公开阶段基线" })).toHaveAttribute("href", "#/document/progress-source");
 });
 
 test("Stage 02 首批课程：多文件展示、预测判定与银行练习", async ({ page }) => {
   // 多文件课程：主类之外还有同包依赖类，本地运行命令覆盖全部文件
   await open(page, "lesson/s02-class-basics");
-  const companion = page.locator(".lesson-code").filter({ hasText: "同包依赖类" });
-  await expect(companion).toHaveCount(1);
-  await expect(companion.locator(".code-caption")).toContainText("Student.java");
+  const files = page.locator(".reader-other-files");
+  await files.locator(":scope > summary").click();
+  const companion = files.locator(".lesson-code").filter({ hasText: "Student.java" });
+  await companion.locator(":scope > summary").click();
+  await expect(companion.locator("pre")).toBeVisible();
+  await expect(companion.locator("pre")).toContainText("class Student");
   await expect(page.locator(".run-instructions")).toContainText("Student.java");
   await saved(page);
 

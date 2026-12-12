@@ -12,91 +12,68 @@ test.describe("V1.4 专题学习体系与导航交互验证", () => {
     await page.waitForLoadState("networkidle");
   });
 
-  test("专题 Hub：如实呈现已发布课时与模块规划状态（拒绝虚假100%完成）", async ({
-    page,
-  }) => {
+  test("专题目录列出五个专题的真实课数、模块、建设状态和六本教材", async ({ page }) => {
     await page.goto("./#/topics");
+    await expect(page.getByRole("heading", { name: "专题课程", exact: true })).toBeVisible();
+    await expect(page.locator(".tr-heading")).toContainText(/5 个专题.*91 节课/);
 
-    // 1. 检查 Hub 标语
-    await expect(
-      page.getByRole("heading", { name: "与 Java 主线并行的计算机学科专题" }),
-    ).toBeVisible();
+    const topics = [
+      ["数据结构与算法", "topic-algo", 29, 9, false],
+      ["Git 工程实践", "topic-git", 19, 5, false],
+      ["计算机系统要素 (CS:APP)", "topic-csapp", 14, 6, true],
+      ["操作系统导论 (OSTEP)", "topic-ostep", 17, 4, true],
+      ["计算机网络：自顶向下方法", "topic-network", 12, 5, true],
+    ] as const;
+    for (const [title, id, lessons, modules, building] of topics) {
+      const row = page.getByRole("article", { name: title, exact: true });
+      await expect(row).toBeVisible();
+      const count = row.locator(".topic-progress-text");
+      await expect(count).toContainText(`${lessons} 节课`);
+      await expect(count).toContainText(`${modules} 个模块`);
+      await expect(count.getByText("建设中", { exact: true })).toHaveCount(building ? 1 : 0);
+      const directory = row.locator(".tr-directory");
+      await expect(directory).not.toHaveAttribute("open");
+      await directory.locator("summary").click();
+      await expect(directory.getByRole("heading", { level: 3 })).toHaveCount(modules);
+      const links = directory.getByRole("link");
+      await expect(links).toHaveCount(lessons);
+      const paths = await links.evaluateAll(items => items.map(item => item.getAttribute("href")));
+      expect(new Set(paths).size).toBe(lessons);
+      expect(paths.every(path => path?.startsWith(`#/topic/${id}/`))).toBe(true);
+      await expect(row.getByRole("link", { name: `开始学习 · ${title}`, exact: true }))
+        .toHaveAttribute("href", paths[0]!);
+      await directory.locator("summary").click();
+    }
 
-    // 2. 检查 Hello 算法专题卡片进度统计
-    const algoCard = page.locator(".topic-card").filter({ hasText: "数据结构与算法" });
-    await expect(algoCard).toBeVisible();
-    await expect(algoCard).toContainText("已发布首批课程");
-    await expect(algoCard).toContainText("来源权威教材：Hello 算法");
-
-    // 验证课时与真实模块统计（V1.7 补齐：算法 29 节、9 个模块全部上线、0 建设 0 规划）
-    await expect(algoCard.locator(".topic-progress-text")).toContainText("已发布课程：29 节");
-    await expect(algoCard.locator(".topic-progress-text")).toContainText("已上线 9 个模块");
-    await expect(algoCard.locator(".topic-progress-text")).toContainText("0 个规划中");
-    await expect(algoCard.locator(".topic-progress-text")).not.toContainText("个建设中");
-
-    // 检查模块状态药丸：全部为已上线，无建设中/规划中占位
-    await expect(algoCard.locator(".published-pill").first()).toContainText("已上线");
-    await expect(algoCard.locator(".building-pill")).toHaveCount(0);
-    await expect(algoCard.locator(".planned-pill")).toHaveCount(0);
-
-    // 3. 检查 Pro Git 专题卡片进度统计（V1.7 补齐：19 节、5 个模块全部上线）
-    const gitCard = page.locator(".topic-card").filter({ hasText: "Git 工程实践" });
-    await expect(gitCard).toBeVisible();
-    await expect(gitCard).toContainText("已发布首批课程");
-    await expect(gitCard.locator(".topic-progress-text")).toContainText("已发布课程：19 节");
-    await expect(gitCard.locator(".topic-progress-text")).toContainText("已上线 5 个模块");
-    await expect(gitCard.locator(".building-pill")).toHaveCount(0);
-    await expect(gitCard.locator(".planned-pill")).toHaveCount(0);
-
-    // 4. 检查三本新教材专题：已有可学课程，但整体仍保持建设中
-    const csappCard = page.locator(".topic-card").filter({ hasText: "深入理解计算机系统" });
-    await expect(csappCard).toBeVisible();
-    await expect(csappCard).toContainText("课程建设中 · 已有可学内容");
-    await expect(csappCard.locator(".topic-progress-text")).toContainText("已发布课程：14 节");
-
-    const ostepCard = page.locator(".topic-card").filter({ hasText: "操作系统导论" });
-    await expect(ostepCard).toBeVisible();
-    await expect(ostepCard).toContainText("课程建设中 · 已有可学内容");
-    await expect(ostepCard.locator(".topic-progress-text")).toContainText("已发布课程：17 节");
-
-    const networkCard = page.locator(".topic-card").filter({ hasText: "计算机网络" });
-    await expect(networkCard).toBeVisible();
-    await expect(networkCard).toContainText("课程建设中 · 已有可学内容");
-    await expect(networkCard.locator(".topic-progress-text")).toContainText("已发布课程：12 节");
-
-    // 5. 检查外部教材库表格
-    const booksTable = page.locator(".books-table");
-    await expect(booksTable).toBeVisible();
-    await expect(booksTable).toContainText("Hello 算法");
-    await expect(booksTable).toContainText("Pro Git");
-    await expect(booksTable).toContainText("On Java 8");
-    await expect(booksTable).toContainText("CS:APP");
-    await expect(booksTable).toContainText("操作系统导论");
-    await expect(booksTable).toContainText("计算机网络");
+    const shelf = page.locator(".tr-shelf");
+    await expect(shelf).not.toHaveAttribute("open");
+    await shelf.locator(":scope > summary").click();
+    await expect(shelf.locator(".tr-book > summary")).toHaveText([
+      /Hello 算法/, /Pro Git/, /On Java 8/, /CS:APP/, /操作系统导论/, /计算机网络/,
+    ]);
+    const git = shelf.locator("#book-pro-git");
+    await git.locator("summary").click();
+    await expect(git.locator(".tr-book-detail")).toContainText("501 页");
+    await expect(git.getByRole("link", { name: "Git 工程实践" })).toHaveAttribute("href", "#/topic/topic-git");
   });
 
-  test("链表课程多文件展示与编译提示：ListNode 依赖类与一起编译说明可见", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test("链表课展开源码后可读取主文件、ListNode 和两个文件的编译命令", async ({ page }) => {
     await page.goto("./#/topic/topic-algo/algo-linkedlist");
-
-    // 主文件与依赖文件都要展示
-    await expect(page.locator(".lesson-code-block-card").first()).toContainText(
-      "Java 规范源码：com.javaroadmap.algo.linkedlist.App",
-    );
-    const depCard = page
-      .locator(".lesson-code-block-card")
-      .filter({ hasText: "同包依赖类：com.javaroadmap.algo.linkedlist.ListNode" });
-    await expect(depCard).toBeVisible();
-    await expect(depCard).toContainText("需与主文件一起编译");
-    await expect(depCard).toContainText("public class ListNode");
-
-    // 编译命令包含两个文件
-    const hint = page.locator(".lesson-compile-hint");
-    await expect(hint).toBeVisible();
-    await expect(hint).toContainText("ListNode.java");
-    await expect(hint).toContainText("javac -encoding UTF-8 -d out");
+    const sources = page.locator(".tr-sources");
+    await expect(sources).not.toHaveAttribute("open");
+    await sources.locator("summary").click();
+    const files = sources.locator(".lesson-code-block-card");
+    await expect(files).toHaveCount(2);
+    const app = files.filter({ has: page.getByRole("heading", { name: "com.javaroadmap.algo.linkedlist.App", exact: true }) });
+    const node = files.filter({ has: page.getByRole("heading", { name: "com.javaroadmap.algo.linkedlist.ListNode", exact: true }) });
+    await expect(app.locator("pre")).toBeVisible();
+    await expect(app.locator("pre")).toContainText("public static void main");
+    await expect(node.locator("pre")).toBeVisible();
+    await expect(node.locator("pre")).toContainText("public class ListNode");
+    const hint = sources.locator(".lesson-compile-hint");
+    await expect(hint).toContainText("同包文件需要一起编译");
+    await expect(hint.locator("code")).toContainText(/javac -encoding UTF-8 -d out [^\n]*App\.java [^\n]*ListNode\.java/);
+    await expect(hint.locator("code")).toContainText("java -cp out com.javaroadmap.algo.linkedlist.App");
   });
 
   test("新增算法专题导航：哈希表、二叉树、堆、图、排序、DP 等课程可直达且结构完整", async ({
@@ -117,7 +94,13 @@ test.describe("V1.4 专题学习体系与导航交互验证", () => {
         page.locator(".topic-lesson-title").filter({ hasText: title.split("：")[0] }),
       ).toBeVisible();
       await expect(page.locator(".lesson-markdown-body")).toContainText(keyword);
-      await expect(page.locator(".lesson-code-block-card")).toBeVisible();
+      const sources = page.locator(".tr-sources");
+      await sources.locator("summary").click();
+      await sources.getByRole("button", { name: "查看正文中的 App.java" }).click();
+      const focusedCode = page.locator(".lesson-markdown-body pre.language-java:focus");
+      await expect(focusedCode).toContainText("package com.javaroadmap.algo.");
+      await expect(focusedCode).toContainText("public static void main");
+      await expect(sources.locator("pre")).toHaveCount(0);
     }
   });
 
@@ -151,6 +134,7 @@ test.describe("V1.4 专题学习体系与导航交互验证", () => {
     await expect(inlineMath.first()).toBeVisible();
 
     // 2. 验证行内代码与代码块未被错误解释为公式
+    await page.locator(".tr-sources > summary").click();
     const codeBlock = page.locator(".lesson-code-block-card pre code");
     await expect(codeBlock).toBeVisible();
     await expect(codeBlock).toContainText("package com.javaroadmap.algo.complexity;");
@@ -308,105 +292,85 @@ test.describe("V1.4 专题学习体系与导航交互验证", () => {
     expect(overflow, "390px 下三节点链不应产生横向溢出").toBeLessThanOrEqual(1);
   });
 
-  test("Hello 算法课程阅读：原书来源追溯、实操属性标识与阅读打卡（诚实性约定）", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test("阅读标记可撤销并持久保存，课程目录会标出已读课与下一节", async ({ page }) => {
     await page.goto("./#/topic/topic-algo/algo-complexity-eval");
+    const location = page.getByRole("navigation", { name: "课程位置" });
+    await expect(location.getByRole("link", { name: "数据结构与算法" })).toHaveAttribute("href", "#/topic/topic-algo");
+    await expect(location).toContainText("复杂度分析");
+    await expect(page.getByRole("heading", { level: 1, name: "算法效率评估与渐近复杂度" })).toBeVisible();
 
-    // 面包屑导航
-    await expect(page.locator(".reader-breadcrumbs")).toContainText("数据结构与算法");
-    await expect(page.locator(".reader-breadcrumbs")).toContainText("复杂度分析");
-    await expect(page.locator(".reader-breadcrumbs")).toContainText(
-      "算法效率评估与渐近复杂度",
-    );
-
-    // 原书来源
-    await expect(page.locator(".lesson-book-reference")).toContainText(
-      "来源教材：Hello 算法 · 第 2 章 2.1 节 · PDF 页码：第 24 ~ 25 页",
-    );
-
-    // 实操模式标识栏（区分概念课 vs 编程课）
-    await expect(page.locator(".lesson-learning-meta-strip")).toBeVisible();
-    await expect(page.locator(".badge-concept")).toContainText("概念精读课 · 侧重原理、心智模型与理论分析");
-
-    // 交互式复杂度对比图解
-    await expect(page.locator(".visualizer-card")).toBeVisible();
+    const reference = page.locator(".tr-reference");
+    await reference.locator("summary").click();
+    await expect(reference.getByRole("link", { name: "Hello 算法" })).toHaveAttribute("href", "#/topics/book/book-hello-algo");
+    await expect(reference.locator(".lesson-book-reference")).toContainText(/第 2 章 2.1 节.*PDF 24–25 页/);
+    await expect(reference.locator(".tr-course-meta")).toContainText("概念课");
     await expect(page.locator(".visualizer-card")).toContainText("大 O 渐近复杂度增长断崖");
+    await page.locator(".tr-sources > summary").click();
+    await expect(page.locator(".lesson-code-block-card")).toContainText("com.javaroadmap.algo.complexity.App");
 
-    // Java 源码卡片
-    await expect(page.locator(".lesson-code-block-card")).toBeVisible();
-    await expect(page.locator(".lesson-code-block-card")).toContainText(
-      "com.javaroadmap.algo.complexity.App",
-    );
-
-    // 诚实阅读进度打卡：明确区分已阅读 vs 已掌握，不虚构掌握证据
-    const markBtn = page.locator(".mark-read-btn");
-    await expect(markBtn).toContainText("标记为已阅读");
-    await expect(page.locator(".reader-status-pill")).toContainText("未读");
-
-    await markBtn.click();
-    await expect(markBtn).toContainText("已阅读此小节");
-    await expect(page.locator(".reader-status-pill")).toContainText("已读过本节");
+    const mark = page.locator(".mark-read-btn");
+    await expect(mark).toHaveAccessibleName("标记为已阅读");
+    await expect(mark).toHaveAttribute("aria-pressed", "false");
+    await mark.click();
+    await expect(mark).toHaveAccessibleName("已阅读");
+    await expect(mark).toHaveAttribute("aria-pressed", "true");
     await saved(page);
-
-    // 诚实底线提醒展示
-    await expect(page.locator(".reader-honesty-banner")).toContainText("诚实性约定：点击“已阅读”仅代表浏览过教程内容，并不等同于掌握");
-
-    // 刷新页面后状态依然持久化
     await page.reload();
-    await expect(page.locator(".mark-read-btn")).toContainText("已阅读此小节");
-    await expect(page.locator(".reader-status-pill")).toContainText("已读过本节");
+    await expect(mark).toHaveAttribute("aria-pressed", "true");
+    await location.getByRole("link", { name: "数据结构与算法" }).click();
+    const row = page.getByRole("article", { name: "数据结构与算法", exact: true });
+    await expect(row.locator(".tr-directory")).toHaveAttribute("open", "");
+    await expect(row.locator(".topic-progress-text")).toContainText("已读 1 节");
+    await expect(row.getByRole("link", { name: "继续学习 · 数据结构与算法" }))
+      .toHaveAttribute("href", "#/topic/topic-algo/algo-iteration-recursion");
+    const first = row.locator('a[href="#/topic/topic-algo/algo-complexity-eval"]');
+    await expect(first.locator('[aria-label="已阅读"]')).toHaveCount(1);
+    await first.click();
+    await mark.click();
+    await expect(mark).toHaveAttribute("aria-pressed", "false");
+    await saved(page);
+    await page.reload();
+    await expect(mark).toHaveAccessibleName("标记为已阅读");
   });
 
-  test("Pro Git 课程阅读：明确澄清实操功能边界（演示 vs 本机沙箱实操）", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test("Git 阅读页给出原书章节、本机临时目录指引以及可交互的仓库状态", async ({ page }) => {
     await page.goto("./#/topic/topic-git/git-intro-basics");
+    const reference = page.locator(".tr-reference");
+    await reference.locator("summary").click();
+    await expect(reference.getByRole("link", { name: "Pro Git (第 2 版)" }))
+      .toHaveAttribute("href", "#/topics/book/book-pro-git");
+    await expect(reference.locator(".lesson-book-reference")).toContainText("第 1 章 1.3 节");
+    await expect(reference.locator(".tr-course-meta")).toContainText("命令实验课");
 
-    // 原书来源
-    await expect(page.locator(".lesson-book-reference")).toContainText(
-      "来源教材：Pro Git (第 2 版)",
-    );
-
-    // 实操标识栏
-    await expect(page.locator(".badge-lab")).toContainText("命令实验课");
-
-    // 澄清 Git 实操功能边界 Banner
-    const noticeBox = page.locator(".git-notice-box");
-    await expect(noticeBox).toBeVisible();
-    await expect(noticeBox).toContainText("实操功能边界与诚实性说明");
-    await expect(noticeBox).toContainText("教学状态机演示，并非在线运行终端");
-    await expect(noticeBox).toContainText("在您本机终端开辟独立的一次性临时目录");
-    await expect(noticeBox).toContainText("自动化测试通过绝不代表学员个人已经完成实操");
-
-    // Git 三空间交互模型
-    await expect(page.locator(".three-trees-grid")).toBeVisible();
-    await expect(page.locator(".three-trees-grid")).toContainText("工作目录 (Working Dir)");
-    await expect(page.locator(".three-trees-grid")).toContainText("暂存区 (Index / Stage)");
-    await expect(page.locator(".three-trees-grid")).toContainText("版本库 (HEAD History)");
-
-    // Git 命令步进器
-    const gitSteps = page.locator(".git-steps-viewer");
-    await expect(gitSteps).toBeVisible();
-    await expect(gitSteps).toContainText("git init");
-    await expect(gitSteps.locator(".git-state-contrast")).toBeVisible();
-
-    // 安全红线提醒
-    await expect(page.locator(".git-step-footer")).toContainText("严禁在当前工作仓库");
+    await page.getByRole("button", { name: "动手实验", exact: true }).click();
+    await expect(page.locator("#topic-experiment")).toBeFocused();
+    const notice = page.locator(".git-notice-box");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("演示仓库状态的变化");
+    await expect(notice).toContainText("在本机新建的临时目录中");
+    const trees = page.locator(".three-trees-grid");
+    await expect(trees).toBeVisible();
+    for (const name of ["工作目录 (Working Dir)", "暂存区 (Index / Stage)", "版本库 (HEAD History)"]) {
+      await expect(trees).toContainText(name);
+    }
+    const steps = page.getByRole("region", { name: "Git 命令演示" });
+    await expect(steps).toBeVisible();
+    await expect(steps.locator(".git-command-box")).toContainText("git init");
+    await expect(steps.locator(".git-state-contrast .before pre")).not.toBeEmpty();
+    await expect(steps.locator(".git-state-contrast .after pre")).not.toBeEmpty();
   });
 
-  test("主线课程阅读：《On Java 8》原著延伸卡片与现代 JDK 差异展示", async ({
-    page,
-  }) => {
+  test("主线阅读可按需展开 On Java 8 并找到章节、页码与现代 JDK 对照", async ({ page }) => {
     await page.goto("./#/lesson/day01");
-
-    // On Java 8 卡片
-    const onJavaCard = page.locator(".on-java-card");
-    await expect(onJavaCard).toBeVisible();
-    await expect(onJavaCard).toContainText("权威教材深度延伸 ·《On Java 8》");
-    await expect(onJavaCard).toContainText("第 3 章 万物皆对象");
-    await expect(onJavaCard).toContainText("PDF 第 37-41 页");
-    await expect(onJavaCard).toContainText("现代 JDK 演进与演变说明");
+    const card = page.locator(".on-java-card");
+    const summary = card.locator(":scope > summary");
+    await expect(summary).toContainText("On Java 8");
+    await expect(card).not.toHaveAttribute("open");
+    await summary.click();
+    await expect(card.locator(".on-java-chapter")).toHaveText("第 3 章 万物皆对象");
+    await expect(card.locator(".on-java-pages")).toHaveText("PDF 第 37-41 页");
+    await expect(card.getByRole("heading", { name: "现代 JDK", exact: true })).toBeVisible();
+    await expect(card.locator(".on-java-jdk-diff")).toContainText(/Java 10.*var/);
   });
 
   test("全局快捷检索与点击穿梭：消灭双重 Hash 与未发布课程门禁", async ({ page }) => {
@@ -463,6 +427,8 @@ test.describe("V1.4 专题学习体系与导航交互验证", () => {
     await expect(page).toHaveURL(/#\/topics\/book\/book-pro-git$/);
     const targetRow = page.locator("#book-pro-git");
     await expect(targetRow).toBeVisible();
+    await expect(targetRow).toHaveAttribute("open", "");
+    await expect(targetRow.locator(".tr-book-detail")).toBeVisible();
 
     // 5. 未发布课程门禁：搜索未上线的内容不会出现可跳转正文
     //    （V2.2：正文搜索上线后"旅行商"在 algo-time-complexity 正文里可命中，

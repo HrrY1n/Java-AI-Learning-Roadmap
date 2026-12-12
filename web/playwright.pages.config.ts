@@ -25,6 +25,7 @@ export default defineConfig({
   use: {
     baseURL: site.href,
     browserName: "chromium",
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

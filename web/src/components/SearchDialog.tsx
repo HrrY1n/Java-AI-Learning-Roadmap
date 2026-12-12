@@ -9,6 +9,7 @@ import {
   Binary,
   GitBranch,
 } from "lucide-react";
+import { brief, studioTasks } from "./StudioDeck";
 import { catalog } from "../catalog";
 import { retryContentBodies, useContentBodies } from "../content-bodies";
 
@@ -138,6 +139,16 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
         title: exercise.title,
         subtitle: `实战代码练习 · ${exercise.title}`,
         href: `#/lab/${exercise.id}`,
+      });
+    }
+
+    for (const {id, className} of studioTasks) {
+      items.push({
+        id: `studio-${id}`,
+        category: "训练工坊",
+        title: brief[id].title,
+        subtitle: `VS Code 实测 · ${brief[id].skill} · ${className}.java`,
+        href: `#/studio/${id}`,
       });
     }
 

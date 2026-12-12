@@ -61,12 +61,12 @@ async function exportBackup(page: Page) {
   return buffer;
 }
 
-test("初访继续学习、完整课程切换与阅读记录保持真实语义", async ({ page }) => {
+test("初访开始学习、完整课程切换与阅读记录保持真实语义", async ({ page }) => {
   await open(page);
   await expect(
-    page.getByRole("heading", { name: "把基础，写成自己的能力。" }),
+    page.getByRole("heading", { name: "输出与变量" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "继续学习", exact: true }).click();
+  await page.getByRole("link", { name: "开始学习", exact: true }).click();
   await expect(page).toHaveURL(/#\/lesson\/day01$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "输出与变量" }),
@@ -78,8 +78,8 @@ test("初访继续学习、完整课程切换与阅读记录保持真实语义",
   await saved(page);
   await page.getByRole("button", { name: "课程目录" }).click();
   const picker = page.locator(".chapter-picker");
-  // 深度重构 R4 起 stage03 深化课 4 篇上站：主线课 45 -> 49
-  await expect(picker.getByRole("link")).toHaveCount(68);
+  await expect(picker.locator("details[open]")).toHaveCount(1);
+  await expect(picker.getByRole("link", { includeHidden: true })).toHaveCount(68);
   await picker.getByRole("link", { name: /数据类型与运算符/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "数据类型与运算符" }),
@@ -92,9 +92,8 @@ test("初访继续学习、完整课程切换与阅读记录保持真实语义",
   await expect(
     page.getByRole("button", { name: "已标记阅读 · 点击撤销" }),
   ).toBeVisible();
-  await expect(
-    page.getByText("这只记录阅读行为，不代表掌握，也不会修改仓库阶段状态。"),
-  ).toBeVisible();
+  await expect(page.locator(".reader-progress")).toContainText("已阅读");
+  await expect(page.locator(".reader-progress")).not.toContainText("掌握");
 });
 
 test("14 阶段路线展示真实材料状态，无课程阶段只显示知识地图", async ({
@@ -102,24 +101,19 @@ test("14 阶段路线展示真实材料状态，无课程阶段只显示知识�
 }) => {
   test.setTimeout(60_000);
   await open(page, "#/roadmap");
+  await expect(page.getByRole("heading", { name: "学习路线", level: 1 })).toBeVisible();
+  await expect(page.locator(".roadmap-heading")).toContainText("14 个阶段 · 68 节课");
+  await expect(page.getByRole("link", { name: "路线原文" })).toHaveAttribute("href", "#/document/roadmap-source");
   await expect(page.locator(".stage-row")).toHaveCount(14);
-  await page
-    .locator(".stage-row")
-    .filter({ has: page.locator(".stage-index", { hasText: /^13$/ }) })
-    .click();
+  await expect(page.locator("#roadmap-stage-13 .stage-state")).toHaveText("规划中");
+  await page.locator("#roadmap-stage-13").click();
   await expect(page.locator(".stage-detail")).toContainText("目前只有路线信息");
-  await expect(
-    page
-      .locator(".stage-detail")
-      .getByRole("link", { name: /进入当前课程|查看现有资料/ }),
-  ).toHaveCount(0);
-  await page
-    .locator(".stage-row")
-    .filter({ has: page.locator(".stage-index", { hasText: /^02$/ }) })
-    .click();
-  // V1.3：Stage 02 首批课程已发布——详情面板列出课程链接并标注持续建设
-  // V1.5：On Java 8 补齐后 Stage 02 从 6 课扩展到 14 课；R6 起 15 课（s02-static-lifecycle）
-  await expect(page.locator(".stage-detail")).toContainText("未验证");
+  await expect(page.locator('#stage-detail a[href^="#/lesson/"]')).toHaveCount(0);
+  await expect(page.locator("#roadmap-stage-08 .stage-state")).toHaveText("仅资料");
+  await page.locator("#roadmap-stage-08").click();
+  await expect(page.getByRole("link", { name: "查看阶段资料" })).toHaveAttribute("href", "#/document/stage08-guide");
+  await page.locator("#roadmap-stage-02").click();
+  await expect(page).toHaveURL(/#\/roadmap\/02$/);
   await expect(
     page.locator(".stage-lesson-links").getByRole("link"),
   ).toHaveCount(15);
@@ -140,36 +134,26 @@ test("阶段状态标注为公开基线，学习记录页区分公开默认状�
   test.setTimeout(60_000);
   await open(page, "#/roadmap");
 
-  // 路线页：当前状态行与徽章来自公开基线（status 驱动），并明确声明不代表私有真实进度
-  const stage01Row = page
-    .locator(".stage-row")
-    .filter({ has: page.locator(".stage-index", { hasText: /^01$/ }) });
-  await expect(stage01Row.locator(".stage-state")).toHaveText("学习中");
-  await expect(stage01Row).toContainText("公开基线：学习中");
-  await page
-    .locator(".stage-row")
-    .filter({ has: page.locator(".stage-index", { hasText: /^01$/ }) })
-    .click();
-  await expect(page.locator(".stage-detail .fine-print")).toContainText(
-    "公开基线 public-progress.md",
-  );
-  await expect(page.locator(".stage-detail .fine-print")).toContainText(
-    "不代表学习者私有维护的真实进度",
-  );
+  const stage01Row = page.locator("#roadmap-stage-01");
+  await expect(stage01Row.locator(".stage-state")).toHaveText("14 节课");
+  await expect(page.locator(".stage-lesson-links").getByRole("link")).toHaveCount(14);
+  const notes = page.locator(".stage-detail .roadmap-notes");
+  await expect(notes.getByRole("link", { name: "查看基线原文" })).toBeHidden();
+  await notes.locator("summary").click();
+  await expect(notes.locator("dt", { hasText: "公开基线" })).toBeVisible();
+  await expect(notes.locator("dd", { hasText: "学习中" })).toBeVisible();
+  await expect(notes.getByRole("link", { name: "查看基线原文" })).toHaveAttribute("href", "#/document/progress-source");
 
-  // 学习记录页：通知必须把 Stage 状态归因到公开基线，并把本页记录定位为浏览器内证据
   await open(page, "#/review");
-  const notice = page.locator(".notice").filter({
-    hasText: "阶段状态以公开基线为准",
-  });
-  await expect(notice).toContainText("Stage 01 · 学习中");
-  await expect(notice).toContainText("公开默认路线状态，不是个人真实进度");
-  await expect(notice).toContainText("浏览器内的阅读、练习与实测证据");
-  await expect(notice).toContainText("不会覆盖或上调阶段状态");
-  // 原文链接仍然指向公开基线文档
-  await expect(
-    notice.getByRole("link", { name: /查看原文/ }),
-  ).toHaveAttribute("href", "#/document/progress-source");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "还没有学习记录" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "开始第一课" })).toHaveAttribute("href", "#/lesson/day01");
+  await expect(main).toContainText("保存在这个浏览器");
+  await expect(main.getByRole("heading", { name: "最近学习" })).toHaveCount(0);
+  const baseline = main.getByRole("link", { name: "查看公开阶段基线" });
+  await expect(baseline).toHaveAttribute("href", "#/document/progress-source");
+  await baseline.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("公开阶段状态基线");
 });
 
 test("7 节基础课与 7 节深化课均可读取原文和源码", async ({ page }) => {
@@ -214,10 +198,7 @@ test("预测题真实判定：错误、正确、修改循环边界与刷新恢�
   await saved(page);
   await page.reload();
   await expect(answer).toHaveValue("3 / 1\n3.5");
-  await page
-    .getByRole("navigation", { name: "预测题选择" })
-    .getByRole("button", { name: /^A3/ })
-    .click();
+  await page.getByRole("combobox", { name: "预测题选择" }).selectOption("A3");
   await answer.fill("012");
   await page.getByRole("button", { name: "检查预测" }).click();
   await expect(page.getByText("预测与真实语义一致。")).toBeVisible();
@@ -234,15 +215,21 @@ test("预测题真实判定：错误、正确、修改循环边界与刷新恢�
   ).toBeChecked();
   await expect(answer).toHaveValue("0123");
   await expect(page.getByText("预测与真实语义一致。")).toBeVisible();
+  await open(page, "#/review");
+  const original = page.locator('main a[href="#/practice/A3"]');
+  const variant = page.locator('main a[href="#/practice/A3-modified"]');
+  await expect(original).toContainText("上次答对");
+  await expect(variant).toContainText("条件变式");
+  await expect(variant).toContainText("上次答对");
+  await variant.click();
+  await expect(page).toHaveURL(/#\/practice\/A3-modified$/);
+  await expect(answer).toHaveValue("0123");
 });
 
 test("修改题保留独立判断与课程原文差异说明", async ({ page }) => {
   await open(page, "#/practice");
   await page.getByRole("tab", { name: /条件修改/ }).click();
-  await page
-    .getByRole("navigation", { name: "修改题选择" })
-    .getByRole("button", { name: /^B3/ })
-    .click();
+  await page.getByRole("combobox", { name: "修改题选择" }).selectOption("B3");
   await expect(page.locator(".practice-work")).toContainText("return");
   await expect(page.getByRole("button", { name: "检查预测" })).toHaveCount(0);
   await page
@@ -253,13 +240,13 @@ test("修改题保留独立判断与课程原文差异说明", async ({ page }) 
     .fill("输入 0 观察循环是否继续。");
   await saved(page);
   await open(page, "#/review");
-  await expect(page.locator(".reflection-note")).toContainText(
-    "先对照实际退出分支",
-  );
-  await page
-    .locator(".reflection-note")
-    .getByRole("link", { name: "返回现场" })
-    .click();
+  const note = page.locator("main .rv-note");
+  const back = note.getByRole("link", { name: "返回题目" });
+  await expect(back).toBeHidden();
+  await note.locator("summary").click();
+  await expect(note.getByText(/先对照实际退出分支/)).toBeVisible();
+  await expect(back).toHaveAttribute("href", "#/practice/B3");
+  await back.click();
   await expect(page).toHaveURL(/#\/practice\/B3$/);
   await expect(page.getByRole("tab", { name: /条件修改/ })).toHaveAttribute(
     "aria-selected",
@@ -338,14 +325,14 @@ test("L1–L4 逐级解锁、Debug 和 Review 不替写，复盘独立保存", a
   await page.getByRole("checkbox", { name: "把这个问题留到下次复习" }).check();
   await saved(page);
   await open(page, "#/review");
-  await expect(
-    page.locator(".evidence-row").filter({ hasText: "成绩统计" }),
-  ).toContainText("提示 L4");
-  await expect(page.locator(".reflection-note")).toContainText(
-    "亲自实现后，验证单元素和空数组。",
-  );
-  await expect(page.locator(".reflection-note")).toContainText("需要复习");
-  await expect(page.locator(".notice")).toContainText("Stage 01 · 学习中");
+  const pending = page.locator("main section").filter({ has: page.getByRole("heading", { name: "练习待复习" }) });
+  const scores = pending.locator('a[href="#/lab/scores"]');
+  await expect(scores).toContainText("提示 L4");
+  await expect(scores).toContainText("标记复习");
+  const note = page.locator("main .rv-note").filter({ hasText: "成绩统计" });
+  await note.locator("summary").click();
+  await expect(note.getByText(/亲自实现后，验证单元素和空数组/)).toBeVisible();
+  await expect(note.getByRole("link", { name: "返回题目" })).toHaveAttribute("href", "#/lab/scores");
 });
 
 test("参考实现必须主动解锁、延迟请求且不污染草稿", async ({ page }) => {
@@ -370,12 +357,10 @@ test("参考实现必须主动解锁、延迟请求且不污染草稿", async ({
   await expect(editor).toHaveValue(starter);
   await saved(page);
   await open(page, "#/review");
-  await expect(
-    page.locator(".evidence-row").filter({ hasText: "成绩统计" }),
-  ).toContainText("已看参考");
-  await expect(
-    page.locator(".evidence-row").filter({ hasText: "成绩统计" }),
-  ).toContainText("待尝试");
+  const record = page.locator('main a[href="#/lab/scores"]');
+  await expect(record).toContainText("已看参考");
+  await expect(record).not.toContainText("有草稿");
+  await expect(record).not.toContainText("次实测");
 });
 
 test("参考资源读取失败不标记已查看，也不修改草稿", async ({ page }) => {
@@ -393,9 +378,8 @@ test("参考资源读取失败不标记已查看，也不修改草稿", async ({
   await page.keyboard.press("Escape");
   await expect(editor).toHaveValue(original);
   await open(page, "#/review");
-  await expect(
-    page.locator(".evidence-row").filter({ hasText: "成绩统计" }),
-  ).not.toContainText("已看参考");
+  await expect(page.getByRole("heading", { name: "还没有学习记录" })).toBeVisible();
+  await expect(page.locator('main a[href="#/lab/scores"]')).toHaveCount(0);
 });
 
 test("剪贴板不可用时提示下载，保留源码", async ({ page }) => {
@@ -419,7 +403,7 @@ test("课程到真实下载/JDK/导入/复盘闭环；编译失败、重复和�
   test.setTimeout(60_000);
   await open(page, "#/lesson/day05");
   await page.getByRole("link", { name: /^成绩统计/ }).click();
-  await expect(page.locator(".lab-heading")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "成绩统计" })).toBeVisible();
   const editor = await lightEditor(page);
   const source = `${await editor.inputValue()}\n// e2e：仅编译空 TODO 骨架，不代表题目实现或验收。\n`;
   await editor.fill(source);
@@ -559,14 +543,13 @@ test("课程到真实下载/JDK/导入/复盘闭环；编译失败、重复和�
       .fill("由本人独立完成业务逻辑后，再验证正常、单元素与空数组。");
     await saved(page);
     await open(page, "#/review");
-    await expect(page.locator(".notice")).toContainText("Stage 01 · 学习中");
-    await expect(
-      page.locator(".evidence-row").filter({ hasText: "成绩统计" }),
-    ).toContainText("有实测记录");
-    await expect(page.locator(".reflection-note")).toContainText(
-      "不代表成绩统计完成",
-    );
-    await page.getByRole("link", { name: "返回现场", exact: true }).click();
+    const scores = page.locator('main .rv-row[href="#/lab/scores"]');
+    await expect(scores).toContainText("2 次实测");
+    await expect(scores).toContainText("最近实测有失败");
+    const note = page.locator("main .rv-note").filter({ hasText: "成绩统计" });
+    await note.locator("summary").click();
+    await expect(note.getByText(/不代表成绩统计完成/)).toBeVisible();
+    await note.getByRole("link", { name: "返回题目", exact: true }).click();
     await expect(await lightEditor(page)).toHaveValue(
       `${source}// e2e：验证之后只改一条注释。\n`,
     );

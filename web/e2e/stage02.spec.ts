@@ -3,13 +3,20 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Stage 02 首批课程", () => {
   test("从学习路线进入 Stage 02 课程并保持导航闭环", async ({ page }) => {
-    await page.goto("/#/roadmap");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#/roadmap/02");
     await expect(page.locator("main h1").first()).toBeVisible();
     await expect(page.locator(".stage-row")).toHaveCount(14);
-    // Stage 02 行可见并选中
-    await page.locator("#roadmap-stage-02").click();
     const detail = page.locator("#stage-detail");
-    await expect(detail.getByText("Java OOP")).toBeVisible();
+    await expect(detail).toBeFocused();
+    await expect(detail).toBeInViewport();
+    await expect(detail.getByRole("heading", { name: "Java OOP" })).toBeVisible();
+    const stageRow = page.locator("#roadmap-stage-02");
+    await detail.getByRole("button", { name: "选择其他阶段" }).click();
+    await expect(stageRow).toBeFocused();
+    await expect(stageRow).toHaveAttribute("aria-current", "page");
+    await stageRow.click();
+    await expect(detail).toBeFocused();
     // 持续建设标注：不能把首批课程误显示为整个阶段完成
     await expect(
       detail.getByText("本阶段内容仍在持续建设"),
@@ -58,9 +65,9 @@ test.describe("Stage 02 首批课程", () => {
       "aria-selected",
       "true",
     );
-    await expect(
-      page.locator(".practice-picker").getByRole("button", { name: /封装/ }),
-    ).toBeVisible();
+    const picker = page.getByRole("combobox", { name: "修改题选择" });
+    await expect(picker).toHaveValue("S02B2");
+    await expect(picker.locator("option:checked")).toContainText("封装");
     await expect(page.locator(".practice-work")).toContainText(
       "amount > balance",
     );

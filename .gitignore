@@ -27,3 +27,10 @@ db.local.properties
 # 本地归档与临时测试产物（不入库）：窗口并发工作时的误 add 防线
 *.rar
 /test-results/
+
+# 本地练习源码和 JDK 实测报告
+/learning-local/
+*.practice.json
+*.backup.json
+*.evidence.json
+*.backup.java

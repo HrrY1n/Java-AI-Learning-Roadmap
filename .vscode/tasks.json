@@ -12,6 +12,33 @@
       "presentation": { "panel": "dedicated", "reveal": "always" }
     },
     {
+      "label": "Code-Learn · 初始化本地练习",
+      "type": "process",
+      "command": "node",
+      "args": ["web/scripts/studio.mjs", "init", "${input:studioExercise}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "Code-Learn · 导入当前 Java 草稿",
+      "type": "process",
+      "command": "node",
+      "args": ["web/scripts/studio.mjs", "init", "${input:studioExercise}", "${file}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "Code-Learn · 验证本地练习",
+      "type": "process",
+      "command": "node",
+      "args": ["web/scripts/studio.mjs", "check", "${input:studioExercise}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
       "label": "Code-Learn · 验证 Java 示例",
       "type": "process",
       "command": "bash",
@@ -61,6 +88,13 @@
     }
   ],
   "inputs": [
+    {
+      "id": "studioExercise",
+      "type": "pickString",
+      "description": "选择 Stage 01 练习（成绩、计算器、菜单、方法重构）",
+      "options": ["scores", "calculator", "menu", "refactor"],
+      "default": "scores"
+    },
     {
       "id": "backend",
       "type": "pickString",

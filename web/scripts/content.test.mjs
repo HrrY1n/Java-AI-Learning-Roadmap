@@ -134,7 +134,10 @@ test("catalog mirrors the actual Stage 01 learning assets", () => {
   assert.equal(catalog.stages.length, 14);
   assert.equal(catalog.stages[0].status, "学习中");
   assert.ok(catalog.stages.every((stage) => !stage.status.includes("已完成")));
-  assert.equal(catalog.currentTasks.length, 6);
+  const plan = catalog.documents.find((doc) => doc.id === "execution-plan");
+  assert.equal(plan?.sourcePath, "public-plan.md");
+  assert.match(plan.markdown, /环境搭建/);
+  assert.ok(!("currentTasks" in catalog) && !("workspace" in catalog));
 });
 
 test("canonical Java content is read from source instead of copied into metadata", async () => {

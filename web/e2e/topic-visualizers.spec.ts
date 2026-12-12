@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("Git 三个版本按步骤变化，合并后两个分支各在正确的提交", async ({ page }) => {
   await page.goto("./#/topic/topic-git/git-intro-basics");
+  await page.getByRole("button", { name: "动手实验", exact: true }).click();
+  await expect(page.locator("#topic-experiment")).toBeFocused();
   const demo = page.locator(".visualizer-card");
+  await expect(demo).toBeInViewport();
   const files = demo.locator(".tree-file");
   await expect(files).toHaveText([
     "README.md · v2（尚未暂存）", "README.md · v1（与 HEAD 一致）", "C0 · README.md · v1",

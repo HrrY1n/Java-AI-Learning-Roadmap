@@ -44,7 +44,7 @@
 
 六个指定视口：1440×900、1280×800、1024×768、768×1024、390×844、360×760。每个视口对Light/Dark分别检查工作台、路线、课程、实验室、复盘和预测页，共72组。另保留导师抽屉与手机编辑区，共74张PNG。
 
-输出统一在 `docs/javaroadmap_lab/artifacts/`：
+当时的输出在 `docs/javaroadmap_lab/artifacts/`。现版浏览器测试默认使用 `web/test-artifacts/`，可通过 `LAB_ARTIFACT_DIR` 自定义目录。以下是历史记录。
 
 - `gallery.html`：可打开的截图索引，点击看原尺寸。
 - `screenshots/`：`页面-宽度-主题.png`，例如 `home-1440-light.png`、`lesson-390-light.png`、`lab-editor-390-light.png`、`tutor-1440-dark.png`。

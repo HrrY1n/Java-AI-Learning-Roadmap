@@ -25,6 +25,8 @@
 
 <p align="center"><sub>桌面端 · 学习工作台</sub></p>
 
+[查看手机端首页](docs/javaroadmap_lab/current_screenshots/home-mobile-light.png)
+
 <p align="center">
   <img src="docs/javaroadmap_lab/current_screenshots/home-desktop-dark.png" width="100%" alt="桌面端学习工作台（深色）">
 </p>
@@ -47,7 +49,7 @@
 
 已经配置好的 VS Code 项目，打开仓库根目录后选择 **终端 → 运行任务 → Code-Learn · 启动学习网页**。首次配置可按下方命令安装依赖。
 
-需要 **Node.js 22.12+**（按锁文件安装，无需账号或模型密钥）；运行自己的 Java 另需完整 JDK。
+需要 **Node.js 24.x（推荐，与 CI 一致）**（按锁文件安装，无需账号或模型密钥）；运行自己的 Java 另需完整 JDK。
 
 ```bash
 git clone https://github.com/HrrY1n/Java-AI-Learning-Roadmap.git
@@ -60,9 +62,19 @@ npm run dev
 
 > 前四阶段按课运行 Java 示例。第 5 阶段需要独立的 MySQL 测试库与 JDBC 驱动，第 6 阶段使用 Maven Wrapper 和 JDK 21+。每节课源码下方有对应的命令，另见[环境搭建](docs/环境搭建.md)。
 
+### 第一次在 VS Code 做一道练习
+
+启动网页后打开[训练工坊 · 成绩统计](http://127.0.0.1:5173/#/studio/scores)。可以先在网页写草稿、下载 `.java`，也可以直接从本地模板开始。下面用成绩统计演示。
+
+1. 要**从模板开始**，在 VS Code 运行任务 **Code-Learn · 初始化本地练习**，选择 `scores`。如果已经写了网页草稿，就先在 VS Code 打开下载的 `.java`，再运行 **Code-Learn · 导入当前 Java 草稿**。两种方式都保留已有本地文件。
+2. 按终端列出的路径打开 `learning-local/src/` 中的源码，完成 TODO，保存后运行 **Code-Learn · 验证本地练习**，选择同一题。该任务用自己的 JDK 编译并逐例输入数据。
+3. 在工坊点击 **导入报告**，把 `learning-local/scores.practice.json` 拖入弹窗或通过文件选择器打开。预览用例、实际输出和草稿差异，再确认合并。源码、报告和导出的学习备份请留在本机，勿提交公开仓库。
+
+另外三题是 `calculator`、`menu` 和 `refactor`。命令行操作与常见问题见[训练工坊的本地验证](web/README.md#训练工坊的本地验证)。
+
 ## 核心学习闭环
 
-第一次使用可以先读 [AI 时代如何学编程](docs/AI时代如何学编程.md)。网页首页可选六个阶段的判断题，练习用反例、测试和原文核对 AI 的建议。
+第一次使用可以先读 [AI 时代如何学编程](docs/AI时代如何学编程.md)。从首页的 AI 判断题或侧栏「学习资料」进入，切换六个阶段的案例，练习用反例、测试和原文核对 AI 的建议。
 
 学习专题时，先从课程标题下的“本课自测”做一次预测，再看提示、原理和迁移练习。5 个专题的 91 节课都有独立题目。可以从[逐课审查记录](docs/专题逐课审查.md)查阅每课改动和验证范围，在 VS Code 运行任务 **Code-Learn · 验证专题 Java 示例** 一次检查 44 个入口。
 

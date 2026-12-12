@@ -44,8 +44,9 @@ test("逐课验证所有专题自测的提示、解析、迁移及窄屏布局",
 test("错题、主动标记和阅读相互独立，复习时先隐藏上一次答案", async ({ page }) => {
   await page.goto(tcp);
   const check = panel(page);
-  await page.locator(".topic-check-link").click();
+  await page.getByRole("button", { name: "本课自测", exact: true }).click();
   await expect(check).toBeInViewport();
+  await expect(check).toBeFocused();
   await check.getByRole("button", { name: "给一点提示" }).click();
   await expect(check.locator(".topic-feedback")).toContainText("序号按数据字节计");
   await check.getByRole("button", { name: /ACK=2$/ }).click();
@@ -55,12 +56,17 @@ test("错题、主动标记和阅读相互独立，复习时先隐藏上一次�
   await saved(page);
   await page.reload();
   await expect(check).toContainText("已作答 1 次");
-  await expect(page.locator(".reader-status-pill")).toHaveText("未读");
+  await expect(page.getByRole("button", { name: "标记为已阅读", exact: true }))
+    .toHaveAttribute("aria-pressed", "false");
   await page.goto("/#/review");
   const queue = review(page);
   await expect(queue.locator("details a")).toHaveCount(1);
   await expect(queue).toContainText("上次答错 · 自己标记");
-  await expect(page.locator(".reflection-note a")).toHaveAttribute("href", tcp.slice(1) + "/check");
+  const note = page.locator("main .rv-note");
+  await expect(note.getByRole("link", { name: "返回题目" })).toBeHidden();
+  await note.locator("summary").click();
+  await expect(note.getByText(/我把字节编号和报文计数混淆了/)).toBeVisible();
+  await expect(note.getByRole("link", { name: "返回题目" })).toHaveAttribute("href", tcp.slice(1) + "/check");
   await queue.getByRole("link", { name: "先复习一题" }).click();
   await expect(check).toBeInViewport();
   await expect(check.locator(".topic-feedback")).toBeEmpty();
@@ -100,7 +106,8 @@ test("主动查看解析不会产生正确记录，备份可在全新浏览器�
   const other = await browser.newPage({ baseURL });
   try {
     await other.goto("/#/topics");
-    await expect(review(other)).toContainText("待复习 0 题");
+    await expect(other.getByRole("heading", { level: 1, name: "专题课程" })).toBeVisible();
+    await expect(review(other)).toHaveCount(0);
     await other.getByRole("button", { name: "数据与备份", exact: true }).click();
     await other.getByLabel("选择学习备份文件").setInputFiles({ name: "topic.json", mimeType: "application/json", buffer });
     await other.getByRole("button", { name: "确认合并学习记录" }).click();

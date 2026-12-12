@@ -41,8 +41,15 @@ test("整份答案只标记所属阶段，刷新后保留", async ({ page }) => 
     await expect(page.locator(".topbar .save-status")).toContainText("已保存到此浏览器");
     await page.goto("/#/review");
     await page.reload();
-    await expect(page.locator(".prediction-records small")).toHaveCount(total);
-    await expect(page.locator('.prediction-records a[href="#/practice/S02A1"]')).not.toContainText("已看解析");
+    const recent = page.locator("main section").filter({ has: page.getByRole("heading", { name: "最近学习" }) });
+    const more = recent.locator("details");
+    await expect(recent.getByRole("link")).toHaveCount(6);
+    await more.locator("summary").click();
+    const viewed = recent.getByRole("link", { name: /已看参考/ });
+    await expect(viewed).toHaveCount(total);
+    await expect(viewed.first()).not.toContainText(/上次答对|上次答错/);
+    await expect(recent.locator('a[href="#/practice/A9"]')).toBeVisible();
+    await expect(recent.locator('a[href="#/practice/S02A1"]')).toHaveCount(0);
   }
 });
 
@@ -56,13 +63,17 @@ test("缓存中的过期答案文件不能写入参考查看记录", async ({ pa
   await expect(page.getByRole("dialog")).toContainText("参考资源格式错误");
   await page.keyboard.press("Escape");
   await page.goto("/#/review");
-  await expect(page.locator(".prediction-records a")).toHaveCount(25);
-  await expect(page.locator(".prediction-records small")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "还没有学习记录" })).toBeVisible();
+  await expect(page.locator('main a[href^="#/practice/"]')).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText("已看参考");
 });
 
 test("本地运行指引按课程类型提供完整命令", async ({ page }) => {
   await page.goto("/#/lesson/s05-sql-basics");
   const run = page.locator(".run-instructions");
+  await expect(run.locator("pre").first()).toBeHidden();
+  await run.locator("summary").click();
+  await expect(run.locator(".notice")).toBeVisible();
   await expect(run).toContainText("可清空的 MySQL");
   await expect(run.locator("pre").first()).toContainText('jar" com.javaroadmap.');
   await expect(run.locator("pre").last()).toContainText('out;C:');
@@ -71,14 +82,23 @@ test("本地运行指引按课程类型提供完整命令", async ({ page }) => 
   await expect(run).toContainText(".\\mvnw.cmd test");
   await expect(run).not.toContainText("javac");
   await page.goto("/#/lesson/s06-rest-crud");
+  const focusedCode = page.locator("#minimal-code .reader-file[open]");
+  await expect(focusedCode.locator(":scope > summary")).toHaveText("StudentApiController.java");
+  await expect(focusedCode.locator("pre")).toContainText("@PostMapping");
+  await expect(page.locator(".reader-other-files > summary")).toBeVisible();
   await expect(run).toContainText("student-api");
   await expect(run).toContainText("spring-boot:run");
   await page.goto("/#/lesson/s06-mybatis-mapper");
   await expect(run).toContainText("mybatis-lab");
   await expect(run).not.toContainText("spring-boot:run");
-  const sources = page.locator(".module-sources");
-  await sources.locator("summary", { hasText: "StudentMapper.xml" }).click();
-  await expect(sources.locator("details[open] pre")).toContainText("INSERT INTO lab_students");
+  await expect(focusedCode.locator(":scope > summary")).toHaveText("StudentMapper.xml");
+  await expect(focusedCode.locator("pre")).toBeVisible();
+  await expect(focusedCode.locator("pre")).toContainText("INSERT INTO lab_students");
   await page.goto("/#/lesson/s06-junit-testing");
-  await expect(sources).toContainText("batchRollbackOnConflict");
+  await expect(focusedCode.locator(":scope > summary")).toHaveText("InMemoryStudentRepositoryTest.java");
+  await expect(focusedCode.locator("pre")).toContainText("batchRollbackOnConflict");
+  await page.goto("/#/lesson/s06-maven-basics");
+  await expect(focusedCode.locator(":scope > summary")).toHaveText("pom.xml");
+  await page.goto("/#/lesson/s06-validation-errors");
+  await expect(focusedCode.locator(":scope > summary")).toHaveText("ApiExceptionHandler.java");
 });

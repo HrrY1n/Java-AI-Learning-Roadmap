@@ -1,9 +1,17 @@
 {
-  // 两个模板：日常运行请直接点 main 上方的 Run | Debug（无需本文件）。
+  // 默认运行当前打开的 Java 文件，后两项是固定示例。
   // 需要固定参数或断点调试时，复制一条并把 mainClass 改成目标类的完整类名。
   // console 必须是 integratedTerminal：默认 Debug Console 不支持 Scanner 输入。
   "version": "0.2.0",
   "configurations": [
+    {
+      "type": "java",
+      "name": "运行当前 Java 文件",
+      "request": "launch",
+      "mainClass": "${file}",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
     {
       "type": "java",
       "name": "示例：非交互程序（Stage01 day01）",

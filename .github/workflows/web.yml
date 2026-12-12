@@ -57,7 +57,8 @@ jobs:
         run: >-
           npx playwright test e2e/core.spec.ts e2e/v14-topics.spec.ts
           e2e/topic-practice.spec.ts e2e/topic-visualizers.spec.ts e2e/mechanism-lab.spec.ts
-          e2e/content-loading.spec.ts e2e/learning-upgrade.spec.ts 2>&1 | tee test-artifacts/logs/e2e.log
+          e2e/content-loading.spec.ts e2e/learning-upgrade.spec.ts
+          e2e/workbench.spec.ts e2e/studio.spec.ts e2e/studio-import.spec.ts 2>&1 | tee test-artifacts/logs/e2e.log
       - name: Upload test reports and failure evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

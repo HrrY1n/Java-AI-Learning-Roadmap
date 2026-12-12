@@ -26,7 +26,7 @@ npm run test:pages
 
 脚本默认访问上面的正式地址，不启动本地服务器。独立配置为 [playwright.pages.config.ts](../../web/playwright.pages.config.ts)，用例为 [pages.spec.ts](../../web/smoke/pages.spec.ts)，不会混入本地core/visual。`LAB_SITE_URL`可指定同版本预览地址，`LAB_EXPECTED_SHA`可要求准确的部署提交，`LAB_ARTIFACT_DIR`指定独立输出目录；设置环境变量遵循当前Shell语法。
 
-测试使用独立浏览器上下文，QA代码保留TODO，只验证编辑/保存/下载/导入；不会实现学习者的成绩统计算法。覆盖首页、14阶段地图、课程目录与13课、Monaco/worker、手机轻量编辑、预测/主题持久化、草稿刷新恢复、参考延迟加载、Java下载与备份导入导出。检查页面溢出、同站HTTP错误、控制台和JavaScript异常；没有假stdout或自动完成标记。
+测试使用独立浏览器上下文，QA代码保留TODO，只验证编辑/保存/下载/导入；不会实现学习者的成绩统计算法。覆盖首页、14阶段地图、课程目录与全部已发布主线课、Monaco/worker、手机轻量编辑、预测/主题持久化、草稿刷新恢复、参考延迟加载、Java下载与备份导入导出。检查页面溢出、同站HTTP错误、控制台和JavaScript异常；没有假stdout或自动完成标记。
 
 Worker检查通过应用现有的 `MonacoEnvironment.getWorker` 工厂显式启动打包Worker，验证子路径URL和实际运行上下文后终止QA实例。精简编辑器没有加载建议贡献；这不表示已提供Java语义补全或JDK运行。
 

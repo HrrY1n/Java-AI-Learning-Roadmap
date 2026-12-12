@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownToLine,
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Binary,
   BookOpen,
-  Braces,
   Check,
   CheckCheck,
   ChevronDown,
-  ChevronRight,
   Circle,
   CircleAlert,
   Clipboard,
@@ -18,16 +15,12 @@ import {
   FileCode2,
   FileJson,
   FolderOpen,
-  GitBranch,
   HelpCircle,
   Home,
   Laptop,
-  Lightbulb,
   ListTree,
   Menu,
   Moon,
-  PanelLeftClose,
-  Play,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -37,7 +30,6 @@ import {
   X,
 } from "lucide-react";
 import { catalog } from "./catalog";
-import type { Stage } from "./content-types";
 
 // 快捷键提示按平台显示：macOS 用 ⌘K，Windows/Linux 用 Ctrl K（处理逻辑两者都支持）
 const isApplePlatform =
@@ -62,40 +54,25 @@ import {
 } from "./lib/services";
 import { Markdown, Code } from "./components/Markdown";
 import { LearningCheck, LessonCoach } from "./components/LearningCheck";
-import { LessonRunInstructions } from "./components/LessonRunInstructions";
 import { LazyDocumentBody } from "./components/LazyDocumentBody";
 import { Dialog, handleTabKeys } from "./components/Dialog";
 import { CodeEditor } from "./components/CodeEditor";
 import { SearchDialog } from "./components/SearchDialog";
-import { OnJavaCard } from "./components/OnJavaCard";
-import { TopicReview } from "./components/TopicPractice";
-import { topicById } from "./lib/topic-review";
+import { Workbench } from "./components/Workbench";
+import { RoadmapPage } from "./components/RoadmapPage";
 import { TopicView } from "./components/TopicView";
 import { BrandLogo } from "./components/BrandLogo";
+import { StudioPage } from "./components/StudioPage";
+import { studioTasks } from "./components/StudioDeck";
 import { SidebarNavigation } from "./components/SidebarNavigation";
-import { extractH2Sections } from "./slug-heading";
 
-type Change = (recipe: (current: LearningState) => LearningState) => void;
-type PageProps = {
-  state: LearningState;
-  change: Change;
-  notify: (message: string) => void;
-};
+import { ReviewPage } from "./components/ReviewPage";
+import { LessonPage } from "./components/LessonPage";
+import { Badge, Eyebrow, SectionTitle, lessonLink, labLink, timestamp, dateLabel, type PageProps, type Change } from "./components/PageParts";
+
 type Route = { page: string; id: string; subId?: string; openCheck?: boolean };
 // 全站按哈希路由；页面只呈现合法快照中的证据，不据此判定学习者已经掌握。
 // timestamp / *Link / dateLabel / Eyebrow / Badge / SectionTitle 是无副作用的展示辅助。
-const timestamp = () => new Date().toISOString();
-const lessonLink = (id = "day01") => `#/lesson/${id}`;
-const labLink = (id = "scores") => `#/lab/${id}`;
-const dateLabel = (date: string) =>
-  new Date(date).toLocaleString("zh-CN", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-
 // 触发浏览器下载并在点击结束后延迟释放 Blob URL，避免过早撤销导致下载被取消。
 function download(name: string, text: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -105,6 +82,12 @@ function download(name: string, text: string, type = "application/json") {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const pageTitles: Record<string, string> = {
+  home: "学习工作台", roadmap: "学习路线", lesson: "Java 主线",
+  topics: "专题学习", topic: "专题课程", studio: "训练工坊",
+  practice: "预测与修改", lab: "编程实验室", review: "学习记录", document: "学习资料",
+};
 
 // 解析 #/page/id/subId；任一段 URI 编码损坏时进入 missing，避免整页崩溃。
 function getRoute(): Route {
@@ -122,38 +105,6 @@ function getRoute(): Route {
   } catch {
     return { page: "missing", id: "", subId: "" };
   }
-}
-
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <div className="eyebrow">{children}</div>;
-}
-function Badge({
-  children,
-  tone = "",
-}: {
-  children: ReactNode;
-  tone?: string;
-}) {
-  return <span className={`badge ${tone}`}>{children}</span>;
-}
-function SectionTitle({
-  index,
-  title,
-  action,
-}: {
-  index?: string;
-  title: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="section-title">
-      <h2>
-        {index && <span className="section-index">{index}</span>}
-        {title}
-      </h2>
-      {action}
-    </div>
-  );
 }
 
 // 根组件：载入 IndexedDB 快照后，变更经 change 统一打时间戳，
@@ -293,30 +244,12 @@ export default function App() {
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
     setMobileNav(false);
-    const name =
-      {
-        home: "学习工作台",
-        roadmap: "主线课程",
-        lesson:
-          catalog.lessons.find((item) => item.id === route.id)?.title ??
-          "课程阅读",
-        topics: "专题学习体系",
-        topic: (() => {
-          if (route.id && route.subId) {
-            const topic = catalog.topics.find((t) => t.id === route.id);
-            const lesson = topic?.modules
-              .flatMap((m) => m.lessons)
-              .find((l) => l.id === route.subId);
-            if (lesson) return lesson.title;
-          }
-          return "专题学习体系";
-        })(),
-        lab: "编程实验室",
-        practice: "预测与修改",
-        review: "学习记录",
-        document: "仓库资料",
-      }[route.page] ?? "页面未找到";
-    document.title = `${name} · JavaRoadmap Lab`;
+    const name = route.page === "lesson" ? catalog.lessons.find((item) => item.id === route.id)?.title
+      : route.page === "topic" ? catalog.topics.find((item) => item.id === route.id)
+        ?.modules.flatMap((module) => module.lessons).find((item) => item.id === route.subId)?.title
+      : route.page === "document" ? catalog.documents.find((item) => item.id === route.id)?.title
+      : undefined;
+    document.title = `${name ?? pageTitles[route.page] ?? "页面未找到"} · JavaRoadmap Lab`;
   }, [route.page, route.id, route.subId]);
   useEffect(() => {
     if (!toast) return;
@@ -324,10 +257,8 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
   const props: PageProps = { state, change, notify: setToast };
-  const currentStage: Stage =
-    catalog.stages.find((stage) => stage.status === "学习中") ??
-    catalog.stages[0];
   const currentExercise = catalog.exercises.find((item) => item.id === route.id);
+  const studioTask = studioTasks.find(({ id }) => id === (route.id || "scores"));
   let content: ReactNode;
   if (!ready)
     content = (
@@ -338,8 +269,8 @@ export default function App() {
         <p>正在打开你的学习空间…</p>
       </div>
     );
-  else if (route.page === "home") content = <HomePage {...props} />;
-  else if (route.page === "roadmap") content = <RoadmapPage />;
+  else if (route.page === "home") content = <Workbench state={state} />;
+  else if (route.page === "roadmap") content = <RoadmapPage stageId={route.id} />;
   else if (route.page === "topics" || route.page === "topic")
     content = (
       <TopicView
@@ -360,9 +291,21 @@ export default function App() {
       <LessonPage
         key={route.id}
         {...props}
+        openCode={route.subId === "code"}
         lesson={catalog.lessons.find((item) => item.id === route.id)!}
         onTutor={setTutor}
         onReference={setReference}
+      />
+    );
+  else if (route.page === "studio" && studioTask)
+    content = (
+      <StudioPage
+        key={studioTask.id}
+        {...props}
+        task={studioTask}
+        dark={dark}
+        download={download}
+        reflection={<ReflectionForm {...props} id={`studio.${studioTask.id}`} />}
       />
     );
   else if (route.page === "lab" && currentExercise)
@@ -391,7 +334,7 @@ export default function App() {
       />
     );
   else if (route.page === "review")
-    content = <ReviewPage {...props} onData={() => setDataDialog(true)} />;
+    content = <ReviewPage state={state} />;
   else if (
     route.page === "document" &&
     catalog.documents.some((item) => item.id === route.id)
@@ -399,15 +342,7 @@ export default function App() {
     const doc = catalog.documents.find((item) => item.id === route.id)!;
     content = (
       <article className="document-page">
-        <Eyebrow>{doc.id === "ai-learning" ? "动手实践 · 六个阶段" : "仓库原文 · 学习底稿"}</Eyebrow>
         <h1>{doc.title}</h1>
-        <p className="source-path">{doc.sourcePath}</p>
-        <div className="notice">
-          <BookOpen size={18} />
-          <span>{doc.id === "ai-learning"
-            ? "先找反例，再读解释。下方可以切换阶段，做完后试着独立写出一个测试。"
-            : "仓库原文只读视图。浏览器记录与仓库学习状态分开保存。"}</span>
-        </div>
         {doc.id === "ai-learning" && (
           <LearningCheck key={route.subId} initialStage={route.subId} />
         )}
@@ -416,6 +351,7 @@ export default function App() {
           sourcePath={doc.sourcePath}
           onReference={setReference}
         />
+        <p className="source-path">{doc.sourcePath}</p>
       </article>
     );
   } else
@@ -451,19 +387,11 @@ export default function App() {
         <SidebarNavigation
           route={route}
           state={state}
-          currentStage={currentStage}
         />
         <footer className="rail-footer sidebar-foot">
-          <span className="local-status">
-            <span className={`status-dot ${storageError ? "warning" : ""}`} />
-            本地优先 · 私人学习空间
-          </span>
           <div className="rail-bottom">
-            <span title="侧边栏展示的课程阶段，以公开基线 public-progress.md 为准">
-              阶段 {currentStage.id} / {catalog.stages.length}
-            </span>
             <button
-              className="icon-button"
+              className="desk-theme"
               aria-label={dark ? "切换到浅色主题" : "切换到深色主题"}
               onClick={() =>
                 change((current) => ({
@@ -472,7 +400,7 @@ export default function App() {
                 }))
               }
             >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
+              {dark ? <><Sun size={17} />浅色模式</> : <><Moon size={17} />深色模式</>}
             </button>
           </div>
         </footer>
@@ -488,18 +416,7 @@ export default function App() {
               <Menu size={21} />
             </button>
             <span className="breadcrumb">
-              个人学习空间 <ChevronRight size={14} />
-              <strong>
-                {route.page === "roadmap"
-                  ? "主线课程"
-                  : route.page === "review"
-                    ? "学习记录"
-                    : route.page === "lab"
-                      ? "编程实验室"
-                      : route.page === "topics" || route.page === "topic"
-                        ? "专题学习体系"
-                        : `Stage ${currentStage.id} · ${currentStage.title}`}
-              </strong>
+              <strong>{pageTitles[route.page] ?? "学习空间"}</strong>
             </span>
           </div>
           <div className="topbar-actions">
@@ -510,7 +427,7 @@ export default function App() {
               onClick={() => setSearchOpen(true)}
             >
               <Search size={15} />
-              <span>搜索课程/资料</span>
+              <span>搜索课程与资料</span>
               <kbd className="topbar-kbd">{isApplePlatform ? "⌘K" : "Ctrl K"}</kbd>
             </button>
             <span className="save-status" role="status">
@@ -559,14 +476,6 @@ export default function App() {
         >
           {content}
         </main>
-        <footer className="page-footer">
-          <span>
-            JavaRoadmap Lab <i>/</i> Learn · Build · Understand
-          </span>
-          <a href="#/document/stage01-guide">
-            学习证据来自你的实践 <ArrowUpRight size={13} />
-          </a>
-        </footer>
       </div>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
       <nav className="mobile-bottom-nav" aria-label="移动快捷导航">
@@ -589,7 +498,7 @@ export default function App() {
             (page === "topics" &&
               (route.page === "topic" || route.page === "topics")) ||
             (page === "lab" &&
-              (route.page === "lab" || route.page === "practice"));
+              (route.page === "lab" || route.page === "practice" || route.page === "studio"));
           return (
           <a
             key={page}
@@ -640,7 +549,6 @@ export default function App() {
           <SidebarNavigation
             route={route}
             state={state}
-            currentStage={currentStage}
             close={() => setMobileNav(false)}
             compact
           />
@@ -688,946 +596,6 @@ export default function App() {
   );
 }
 
-// 工作台汇总当前任务、继续学习与备份入口；点击只导航或记录阅读，不生成掌握结论。
-function HomePage({ state }: PageProps) {
-  const lesson =
-    catalog.lessons.find((item) => item.id === state.lastLessonId) ??
-    catalog.lessons[0];
-  // 阶段与课程类型一律来自课程数据本身，不硬编码阶段号或用 ID 前缀猜类型
-  const lessonStage = catalog.stages.find((stage) => stage.id === lesson.stageId);
-  const readCount = Object.values(state.lessons).filter(
-    (item) => item.read,
-  ).length;
-  const reflectionList = Object.entries(state.reflections).filter(
-    ([, item]) => item.needsReview,
-  );
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <Eyebrow>
-            个人学习空间 <span>Java 主线 · 已发布 {catalog.lessons.length} 课</span>
-          </Eyebrow>
-          <h1>
-            把基础，写成自己的能力<span className="heading-period">。</span>
-          </h1>
-          <p>
-            从理解到独立实现。{" "}
-            <a className="text-link" href={`#/document/ai-learning/${lesson.stageId}`}>
-              AI 时代学什么？做一道判断题 <ArrowUpRight size={15} />
-            </a>
-          </p>
-        </div>
-        <a className="text-link heading-link" href="#/document/execution-plan">
-          查看学习执行计划 <ArrowUpRight size={16} />
-        </a>
-      </div>
-      <section className="continue-card" aria-labelledby="continue-title">
-        <div className="continue-copy">
-          <div className="card-kicker">
-            <span className="status-dot" />
-            {`Stage ${lesson.stageId} · ${lessonStage?.title ?? "Java 主线"}`}
-            <span>{state.lastLessonId ? "最近在学" : "从起点开始"}</span>
-          </div>
-          <h2 id="continue-title">
-            {state.lastLessonId ? "接着上次的思路。" : "先让第一行代码运行。"}
-          </h2>
-          <p>
-            {lesson.title}
-            <span className="dot-separator">/</span>
-            {lesson.summary}
-          </p>
-          <div className="continue-cta">
-            <a className="button accent" href={lessonLink(lesson.id)}>
-              继续学习 <ArrowRight size={18} />
-            </a>
-            {(() => {
-              if (!state.lastLessonId || !state.lessons[lesson.id]?.read) return null;
-              const currentIndex = catalog.lessons.findIndex((item) => item.id === lesson.id);
-              const nextLesson = currentIndex >= 0 && currentIndex < catalog.lessons.length - 1
-                ? catalog.lessons[currentIndex + 1]
-                : null;
-              return nextLesson ? (
-                <a className="button subtle" href={lessonLink(nextLesson.id)}>
-                  下一节：{nextLesson.title} <ArrowRight size={16} />
-                </a>
-              ) : null;
-            })()}
-          </div>
-          <div className="continue-meta">
-            <BookOpen size={15} />
-            {state.lastLessonId
-              ? `${lesson.kind === "foundation" ? "基础课" : "深化课"} · ${state.lessons[lesson.id]?.read ? "已阅读，可再次观察" : `阅读位置 ${Math.round((state.lessons[lesson.id]?.position ?? 0) * 100)}%`}`
-              : "从 day01 输出与变量开始"}
-            <span>阅读 ≠ 掌握</span>
-          </div>
-        </div>
-        <div className="continue-visual" aria-hidden="true">
-          <div className="code-window-label">
-            <span />
-            <span />
-            <span />
-            <b>MyLearning.java</b>
-          </div>
-          <div className="code-illustration">
-            <span className="line-no">01</span>
-            <span>
-              <em>package</em> com.javaroadmap.lab;
-            </span>
-            <span className="line-no">02</span>
-            <span>
-              <em>public class</em> MyLearning {"{"}
-            </span>
-            <span className="line-no">03</span>
-            <span>
-              &nbsp; <em>public static void</em> main(String[] args) {"{"}
-            </span>
-            <span className="line-no">04</span>
-            <span>
-              &nbsp; &nbsp; <i>// 在这里，写下你自己的思路。</i>
-            </span>
-            <span className="line-no">05</span>
-            <span>&nbsp; {"}"}</span>
-            <span className="line-no">06</span>
-            <span>{"}"}</span>
-          </div>
-          <div className="visual-caption">
-            <Braces size={30} />
-            <span>
-              不是读懂答案
-              <br />
-              <strong>是能够自己写出来。</strong>
-            </span>
-          </div>
-        </div>
-      </section>
-      <div className="learning-loop" aria-label="学习流程">
-        <span>
-          <b>01</b>理解概念
-        </span>
-        <ArrowRight size={15} />
-        <span>
-          <b>02</b>预测与观察
-        </span>
-        <ArrowRight size={15} />
-        <span>
-          <b>03</b>独立实现
-        </span>
-        <ArrowRight size={15} />
-        <span>
-          <b>04</b>验证与复盘
-        </span>
-      </div>
-      <div className="dashboard-grid">
-        <section>
-          <SectionTitle
-            index="01"
-            title="当前该做什么"
-            action={
-              <a href="#/document/execution-plan" className="text-link">
-                执行计划 <ArrowUpRight size={14} />
-              </a>
-            }
-          />
-          <div className="task-list">
-            {catalog.currentTasks.map((task, index) => (
-              <div className="task-item" key={task}>
-                <span className="task-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <Markdown text={task} sourcePath="public-plan.md" />
-                </div>
-                <a
-                  className="icon-button"
-                  aria-label={`打开当前任务 ${index + 1}`}
-                  href={
-                    catalog.workspace.currentTaskRoutes[index] ?? "#/review"
-                  }
-                >
-                  <ArrowUpRight size={16} />
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
-        <aside className="dashboard-aside">
-          <SectionTitle index="02" title="把疑问留给下一次理解" />
-          <div className="review-note">
-            <span className="note-mark">↗</span>
-            <h3>值得再看一遍</h3>
-            <p>来自仓库“需要复习”与自己的复盘。</p>
-            {catalog.workspace.reviewPicks.map((pick) => (
-              <a
-                key={pick.id}
-                href={
-                  catalog.exercises.some((item) => item.id === pick.id)
-                    ? labLink(pick.id)
-                    : lessonLink(pick.id)
-                }
-              >
-                <span>{pick.label}</span>
-                <ChevronRight size={16} />
-              </a>
-            ))}
-            {reflectionList.slice(0, 2).map(([id]) => (
-              <a
-                key={id}
-                href={
-                  catalog.exercises.some((item) => item.id === id)
-                    ? labLink(id)
-                    : topicById.get(id)?.href ?? "#/review"
-                }
-              >
-                <span>
-                  {catalog.exercises.find((item) => item.id === id)?.title ??
-                    topicById.get(id)?.title ??
-                    catalog.predictions.find((item) => item.id === id)?.title ?? id}{" "}
-                  · 我的复盘
-                </span>
-                <ChevronRight size={16} />
-              </a>
-            ))}
-          </div>
-          <div className="evidence-note">
-            <ShieldCheck size={20} />
-            <div>
-              <strong>
-                {readCount
-                  ? `已读 ${readCount} 节，理解由实践验证。`
-                  : "从真实的起点开始。"}
-              </strong>
-              <p>阅读、尝试和实测分别记录，不自动上调阶段状态。</p>
-              <a href="#/review" className="text-link">
-                查看我的学习证据 <ArrowRight size={14} />
-              </a>
-            </div>
-          </div>
-        </aside>
-      </div>
-      <section className="entry-strip">
-        <a href="#/practice">
-          <span className="entry-icon">
-            <Play size={21} />
-          </span>
-          <div>
-            <Eyebrow>预测与观察</Eyebrow>
-            <h3>先预测，再运行。</h3>
-            <p>{catalog.predictions.length} 道预测题 · {catalog.modifications.length} 个条件修改</p>
-          </div>
-          <ArrowUpRight size={22} />
-        </a>
-        <a href={labLink()}>
-          <span className="entry-icon">
-            <Code2 size={23} />
-          </span>
-          <div>
-            <Eyebrow>亲手实现</Eyebrow>
-            <h3>给理解一个出口。</h3>
-            <p>{catalog.exercises.length} 道独立练习 · 逐级课程提示</p>
-          </div>
-          <ArrowUpRight size={22} />
-        </a>
-      </section>
-      <section className="workbench-topics-section">
-        <SectionTitle
-          index="03"
-          title="专题学习并行通道"
-          action={
-            <a href="#/topics" className="text-link">
-              查看全部专题与教材索引 <ArrowUpRight size={14} />
-            </a>
-          }
-        />
-        <div className="workbench-topics-grid">
-          <a href="#/topic/topic-algo/algo-complexity-eval" className="wb-topic-card">
-            <div className="wb-topic-icon algo-theme">
-              <Binary size={22} />
-            </div>
-            <div className="wb-topic-info">
-              <div className="wb-topic-tag">
-                <span>
-                  《Hello 算法》·{" "}
-                  {
-                    catalog.topics
-                      .find((t) => t.id === "topic-algo")
-                      ?.modules.flatMap((m) => m.lessons).filter((l) => l.status === "published")
-                      .length
-                  }{" "}
-                  门已发布
-                </span>
-              </div>
-              <h3>数据结构与算法专题</h3>
-              <p>从复杂度分析到哈希表、树堆图与算法策略，Java 源码实现与交互图解</p>
-            </div>
-            <ArrowRight size={18} className="wb-topic-arrow" />
-          </a>
-
-          <a href="#/topic/topic-git/git-intro-basics" className="wb-topic-card">
-            <div className="wb-topic-icon git-theme">
-              <GitBranch size={22} />
-            </div>
-            <div className="wb-topic-info">
-              <div className="wb-topic-tag">
-                <span>
-                  《Pro Git》·{" "}
-                  {
-                    catalog.topics
-                      .find((t) => t.id === "topic-git")
-                      ?.modules.flatMap((m) => m.lessons).filter((l) => l.status === "published")
-                      .length
-                  }{" "}
-                  门已发布
-                </span>
-              </div>
-              <h3>Git 工程实践专题</h3>
-              <p>三大工作区、分支合并、冲突解决与历史考古，配套临时沙箱实验</p>
-            </div>
-            <ArrowRight size={18} className="wb-topic-arrow" />
-          </a>
-        </div>
-      </section>
-    </>
-  );
-}
-
-// 按 catalog 的 14 Stage 分组展示课程；状态来自权威进度快照，不在此处推断完成度。
-function RoadmapPage() {
-  const [selected, setSelected] = useState("01");
-  const stage = catalog.stages.find((item) => item.id === selected)!;
-  const stageLessons = catalog.lessons.filter(
-    (lesson) => lesson.stageId === selected,
-  );
-  const groups = [
-    { title: "语言与思维", note: "地基", range: ["01", "02", "03", "04"] },
-    {
-      title: "后端与工程",
-      note: "工程与交付",
-      range: ["05", "06", "07", "08", "09"],
-    },
-    {
-      title: "Python 与 AI 应用",
-      note: "智能应用",
-      range: ["10", "11", "12", "13", "14"],
-    },
-  ];
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <Eyebrow>
-            知识地图 <span>14 个阶段 · 一条主线</span>
-          </Eyebrow>
-          <h1>看见全貌，走好当前一步。</h1>
-          <p>Java 是主线，AI 是延伸。知识地图不等于今天的任务清单。</p>
-        </div>
-        <a href="#/document/roadmap-source" className="text-link heading-link">
-          权威路线原文 <ArrowUpRight size={16} />
-        </a>
-      </div>
-      <div className="map-legend">
-        <Badge tone="current">
-          <span className="status-dot" />
-          正在学习
-        </Badge>
-        <Badge>已有材料 · 未验证掌握</Badge>
-        <Badge tone="muted">未开始</Badge>
-        <span className="legend-evidence">
-          <ShieldCheck size={16} />
-          已完成需独立实现、验证与复盘证据
-        </span>
-      </div>
-      <div className="roadmap-layout">
-        <div className="roadmap-stages">
-          {groups.map((group, index) => (
-            <section key={group.title} className="stage-group">
-              <div className="group-label">
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <h2>{group.title}</h2>
-                <small>{group.note}</small>
-              </div>
-              {catalog.stages
-                .filter((item) => group.range.includes(item.id))
-                .map((item) => (
-                  <button
-                    id={`roadmap-stage-${item.id}`}
-                    key={item.id}
-                    className={`stage-row ${selected === item.id ? "selected" : ""}`}
-                    onClick={() => {
-                      setSelected(item.id);
-                      if (matchMedia("(max-width: 699px)").matches)
-                        requestAnimationFrame(() => {
-                          const detail =
-                            document.getElementById("stage-detail");
-                          detail?.scrollIntoView({
-                            block: "start",
-                            behavior: matchMedia(
-                              "(prefers-reduced-motion: reduce)",
-                            ).matches
-                              ? "instant"
-                              : "smooth",
-                          });
-                          detail?.focus({ preventScroll: true });
-                        });
-                    }}
-                    aria-pressed={selected === item.id}
-                  >
-                    <span className="stage-index">{item.id}</span>
-                    <span className="stage-row-copy">
-                      <strong>{item.title}</strong>
-                      <small>
-                        {item.status === "学习中"
-                          ? "公开基线：学习中 · 完成独立练习与验收"
-                          : item.scope}
-                      </small>
-                    </span>
-                    <span
-                      className={`stage-state ${item.status === "学习中" ? "current" : ""}`}
-                    >
-                      {item.status}
-                    </span>
-                    <ChevronRight size={17} />
-                  </button>
-                ))}
-            </section>
-          ))}
-        </div>
-        <aside
-          id="stage-detail"
-          tabIndex={-1}
-          className="stage-detail"
-          aria-live="polite"
-        >
-          <Eyebrow>阶段 {stage.id}</Eyebrow>
-          <button
-            className="text-link mobile-stage-back"
-            onClick={() => {
-              const row = document.getElementById(`roadmap-stage-${selected}`);
-              row?.scrollIntoView({ block: "center" });
-              row?.focus({ preventScroll: true });
-            }}
-          >
-            选择其他阶段 <ArrowDownToLine size={14} />
-          </button>
-          <h2>{stage.title}</h2>
-          <Badge tone={stage.status === "学习中" ? "current" : ""}>
-            {stage.status}
-          </Badge>
-          <dl>
-            <dt>这一站学什么</dt>
-            <dd>{stage.scope}</dd>
-            <dt>前置与衔接</dt>
-            <dd>{stage.prerequisites}</dd>
-            <dt>实际资料</dt>
-            <dd>{stage.materialState}</dd>
-            <dt>应留下的证据</dt>
-            <dd>{stage.evidence}</dd>
-          </dl>
-          {stage.status === "学习中" ? (
-            <a href={lessonLink()} className="button primary">
-              进入本阶段课程 <ArrowRight size={17} />
-            </a>
-          ) : stageLessons.length > 0 ? (
-            <>
-              {stage.building && (
-                <div className="notice">
-                  <Circle size={17} />
-                  <span>
-                    首批课程已发布；本阶段内容仍在持续建设，后续课程会逐步加入。
-                  </span>
-                </div>
-              )}
-              <div className="stage-lesson-links">
-                {stageLessons.map((lesson) => (
-                  <a key={lesson.id} href={lessonLink(lesson.id)} className="related-link">
-                    <span>{lesson.title}</span>
-                    <small>
-                      {lesson.kind === "foundation" ? "基础课程" : "概念深化"}
-                    </small>
-                    <ArrowUpRight size={15} />
-                  </a>
-                ))}
-              </div>
-              {stage.sourcePath && (
-                <a
-                  href={`#/document/stage${stage.id}-guide`}
-                  className="text-link"
-                >
-                  查看本阶段资料 <BookOpen size={15} />
-                </a>
-              )}
-            </>
-          ) : stage.sourcePath ? (
-            <a
-              href={`#/document/stage${stage.id}-guide`}
-              className="button secondary"
-            >
-              查看现有资料 <BookOpen size={16} />
-            </a>
-          ) : (
-            <p className="notice">
-              <Circle size={17} />
-              <span>目前只有路线信息，进入该阶段后再建立课程。</span>
-            </p>
-          )}
-          <p className="fine-print">
-            阶段状态来自公开基线 public-progress.md，是公开默认路线状态，不代表学习者私有维护的真实进度。浏览或运行参考示例不会改变状态。
-          </p>
-        </aside>
-      </div>
-    </>
-  );
-}
-
-// 课程阅读页；进入时恢复一次进度，滚动防抖写回，提示与参考查看分别留痕。
-function LessonPage({
-  state,
-  change,
-  lesson,
-  onTutor,
-  onReference,
-}: PageProps & {
-  lesson: Lesson;
-  onTutor: (context: Exercise | Lesson) => void;
-  onReference: (path: string) => void;
-}) {
-  const [chaptersOpen, setChaptersOpen] = useState(false);
-  const storedPosition = useRef(state.lessons[lesson.id]?.position ?? 0);
-  useEffect(() => {
-    change((current) => ({ ...current, lastLessonId: lesson.id }));
-    let timer: ReturnType<typeof setTimeout>;
-    let active = false;
-    const restore = setTimeout(() => {
-      const height = document.documentElement.scrollHeight - innerHeight;
-      window.scrollTo(0, storedPosition.current * Math.max(0, height));
-      active = true;
-    }, 100);
-    const handle = () => {
-      if (!active) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const height = document.documentElement.scrollHeight - innerHeight;
-        const position =
-          height > 0 ? Math.min(1, Math.max(0, scrollY / height)) : 1;
-        change((current) => ({
-          ...current,
-          lessons: {
-            ...current.lessons,
-            [lesson.id]: {
-              read: current.lessons[lesson.id]?.read ?? false,
-              position,
-              updatedAt: timestamp(),
-            },
-          },
-        }));
-      }, 220);
-    };
-    window.addEventListener("scroll", handle, { passive: true });
-    return () => {
-      clearTimeout(restore);
-      clearTimeout(timer);
-      window.removeEventListener("scroll", handle);
-    };
-    // 进入课程时仅恢复一次已保存位置，后续滚动位置由防抖写回。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson.id]);
-  const index = catalog.lessons.indexOf(lesson);
-  // V2.2 P5：按步骤教学角色分界（实践/观察步骤落在示例代码之后），不再死硬按 3 切分，
-  // 让拥有 bodyPath 连续讲义的课程无需为凑 7 个短卡片而机械拆段；同时 7 步课自然落在第 3 步完全兼容。
-  const splitIndex = (() => {
-    const idx = lesson.steps.findIndex((step) =>
-      /^(?:预测|修改|独立练习|项目迁移|动手|验证|学习验收)/.test(step.label),
-    );
-    return idx >= 0 ? idx : Math.min(3, lesson.steps.length);
-  })();
-  const primary = lesson.steps.slice(0, splitIndex);
-  const observe = lesson.steps.slice(splitIndex);
-  const bodySections = lesson.markdown
-    ? extractH2Sections(lesson.markdown)
-    : [];
-  const exercises = lesson.exerciseIds
-    .map((id) => catalog.exercises.find((item) => item.id === id))
-    .filter((item): item is Exercise => !!item);
-  const exercise = exercises[0];
-  return (
-    <>
-      <div className="lesson-toolbar">
-        <button
-          className="button subtle small"
-          onClick={() => setChaptersOpen(!chaptersOpen)}
-          aria-expanded={chaptersOpen}
-        >
-          <PanelLeftClose size={17} />
-          课程目录
-          <ChevronDown size={14} />
-        </button>
-        <span>
-          STAGE {lesson.stageId} <i>/</i>{" "}
-          {lesson.kind === "foundation" ? "基础课程" : "概念深化"}
-        </span>
-        <button
-          className="button subtle small"
-          onClick={() => onTutor(exercise ?? lesson)}
-        >
-          <Sparkles size={16} />
-          课程辅导
-        </button>
-      </div>
-      {chaptersOpen && (
-        <div className="chapter-picker">
-          {catalog.stages
-            .filter((stage) =>
-              catalog.lessons.some((item) => item.stageId === stage.id),
-            )
-            .map((stage) => (
-              <section key={stage.id}>
-                <h2>
-                  {`Stage ${stage.id} · ${stage.title}`}
-                  <span className="picker-stage-count">
-                    {catalog.lessons.filter((item) => item.stageId === stage.id).length} 节
-                  </span>
-                </h2>
-                {(stage.modules ?? [])
-                  .map((module) => ({
-                    module,
-                    groupLessons: catalog.lessons.filter(
-                      (item) =>
-                        item.stageId === stage.id &&
-                        item.moduleId === module.id,
-                    ),
-                  }))
-                  .filter((group) => group.groupLessons.length > 0)
-                  .map(({ module, groupLessons }) => (
-                    <div key={module.id} className="picker-module">
-                      <h3>{module.title}</h3>
-                      {groupLessons.map((item) => (
-                        <a
-                          key={item.id}
-                          className={item.id === lesson.id ? "active" : ""}
-                          href={lessonLink(item.id)}
-                        >
-                          <span className="picker-kind">
-                            {item.kind === "foundation" ? "基础" : "深化"}
-                          </span>
-                          <span>{item.title}</span>
-                          {state.lessons[item.id]?.read ? (
-                            <Check size={15} />
-                          ) : (
-                            <ChevronRight size={15} />
-                          )}
-                        </a>
-                      ))}
-                    </div>
-                  ))}
-              </section>
-            ))}
-        </div>
-      )}
-      <div className="lesson-layout">
-        <article className="lesson-article">
-          <header className="lesson-heading">
-            <Eyebrow>
-              {lesson.kind === "foundation" ? "基础课程" : "概念深化"}{" "}
-              <span>课程阅读</span>
-            </Eyebrow>
-            <h1>{lesson.title}</h1>
-            <p>{lesson.summary}</p>
-            <div className="lesson-meta">
-              <Badge tone="current">
-                {lesson.kind === "foundation"
-                ? (catalog.stages.find((stage) => stage.id === lesson.stageId)
-                    ?.title ?? "课程")
-                : "深化理解"}
-              </Badge>
-              <span>
-                <BookOpen size={15} />
-                {state.lessons[lesson.id]?.read
-                  ? "你已标记阅读"
-                  : "等待你亲自观察"}
-              </span>
-              <span>
-                阅读位置{" "}
-                {Math.round((state.lessons[lesson.id]?.position ?? 0) * 100)}%
-              </span>
-            </div>
-            <div className="reading-track">
-              <span
-                style={{
-                  width: `${(state.lessons[lesson.id]?.position ?? 0) * 100}%`,
-                }}
-              />
-            </div>
-          </header>
-          {primary.map((step, i) => (
-            <section className="lesson-step" id={`step-${i}`} key={step.label}>
-              <h2>
-                <span>{String(i + 1).padStart(2, "0")}</span>
-                {step.label}
-              </h2>
-              <Markdown
-                text={step.body}
-                sourcePath={lesson.sourcePath}
-                onReference={onReference}
-              />
-            </section>
-          ))}
-          {lesson.markdown && (
-            <div className="lesson-deep-prose">
-              <Markdown
-                text={lesson.markdown}
-                sourcePath={lesson.sourcePath}
-                onReference={onReference}
-              />
-            </div>
-          )}
-          {lesson.moduleFiles && (
-            <section className="module-sources" aria-label="本课配置与测试">
-              <h2>对照讲义读源码</h2>
-              {lesson.moduleFiles.map((file) => (
-                <details key={file.path}>
-                  <summary>
-                    <FileCode2 size={16} />
-                    {file.path.split("/").at(-1)}
-                    <ChevronDown size={16} />
-                  </summary>
-                  <p className="source-path">{file.path}</p>
-                  <Code
-                    code={file.code}
-                    language={file.path.endsWith(".java") ? "java" : "text"}
-                  />
-                </details>
-              ))}
-            </section>
-          )}
-          <section className="lesson-code" id="minimal-code">
-            <div className="code-caption">
-              <span>
-                <FileCode2 size={16} />
-                {lesson.className}.java
-              </span>
-              <Badge>
-                {lesson.kind === "foundation" ? "现有课程源码" : "教学示例"}
-              </Badge>
-            </div>
-            <Code code={lesson.code} />
-            <p className="fine-print">
-              {lesson.kind === "foundation"
-                ? "此源码保留仓库中的既有修改。先预测再运行，不把它当成个人练习答案。"
-                : "参考示例用于观察概念；运行成功不代表已独立掌握。"}
-            </p>
-          </section>
-          {lesson.codeFiles
-            .filter((file) => file.path !== lesson.codePath)
-            .map((file) => (
-              <section className="lesson-code" key={file.path}>
-                <div className="code-caption">
-                  <span>
-                    <FileCode2 size={16} />
-                    {file.className}.java
-                  </span>
-                  <Badge>
-                    {file.packageName === lesson.packageName
-                      ? "同包依赖类"
-                      : "跨包依赖类"}
-                  </Badge>
-                </div>
-                <Code code={file.code} />
-              </section>
-            ))}
-          <LessonRunInstructions lesson={lesson} />
-          {observe.map((step, i) => (
-            <section
-              className={`lesson-step ${i === 0 ? "observe-step" : ""}`}
-              id={`step-${splitIndex + i}`}
-              key={step.label}
-            >
-              <h2>
-                <span>{String(splitIndex + i + 1).padStart(2, "0")}</span>
-                {step.label}
-              </h2>
-              <Markdown
-                text={step.body}
-                sourcePath={lesson.sourcePath}
-                onReference={onReference}
-              />
-            </section>
-          ))}
-          <OnJavaCard lessonId={lesson.id} />
-          <div className="lesson-related">
-            <SectionTitle title="把理解带进练习" />
-            {lesson.predictionIds.map((id) => (
-              <a key={id} className="related-link" href={`#/practice/${id}`}>
-                <Play size={19} />
-                <span>
-                  {catalog.predictions.find((item) => item.id === id)?.title}
-                  <small>预测题 {id} · 先写出结果，再运行验证</small>
-                </span>
-                <ArrowRight size={19} />
-              </a>
-            ))}
-            {exercises.map((item) => (
-              <a key={item.id} className="related-link" href={labLink(item.id)}>
-                <Code2 size={20} />
-                <span>
-                  {item.title}
-                  <small>独立实现 · 课程提示 L1–L4</small>
-                </span>
-                <ArrowRight size={19} />
-              </a>
-            ))}
-            <a className="related-link" href={`#/document/ai-learning/${lesson.stageId}`}>
-              <Lightbulb size={20} />
-              <span>
-                判断 AI 的建议是否可靠
-                <small>阶段 {lesson.stageId} · 选一个反例，再换个场景试试</small>
-              </span>
-              <ArrowRight size={19} />
-            </a>
-          </div>
-          <button
-            className={`button ${state.lessons[lesson.id]?.read ? "secondary" : "primary"}`}
-            onClick={() => {
-              change((current) => ({
-                ...current,
-                lessons: {
-                  ...current.lessons,
-                  [lesson.id]: {
-                    read: !current.lessons[lesson.id]?.read,
-                    position: current.lessons[lesson.id]?.position ?? 1,
-                    updatedAt: timestamp(),
-                  },
-                },
-              }));
-            }}
-          >
-            {state.lessons[lesson.id]?.read ? (
-              <CheckCheck size={18} />
-            ) : (
-              <Check size={18} />
-            )}
-            {state.lessons[lesson.id]?.read
-              ? "已标记阅读 · 点击撤销"
-              : "标记为已阅读"}
-          </button>
-          <p className="fine-print">
-            这只记录阅读行为，不代表掌握，也不会修改仓库阶段状态。
-          </p>
-          <nav className="lesson-pagination" aria-label="前后课程">
-            {index > 0 ? (
-              <a href={lessonLink(catalog.lessons[index - 1].id)}>
-                <ArrowLeft size={18} />
-                <span>
-                  <small>上一节</small>
-                  {catalog.lessons[index - 1].title}
-                </span>
-              </a>
-            ) : (
-              <a href="#/document/stage01-guide">
-                <ArrowLeft size={18} />
-                <span>
-                  <small>开始之前</small>Stage 01 学习说明
-                </span>
-              </a>
-            )}
-            {index < catalog.lessons.length - 1 && (
-              <a href={lessonLink(catalog.lessons[index + 1].id)}>
-                <span>
-                  <small>下一节</small>
-                  {catalog.lessons[index + 1].title}
-                </span>
-                <ArrowRight size={18} />
-              </a>
-            )}
-          </nav>
-        </article>
-        <aside className="lesson-margin">
-          <div className="margin-sticky">
-            <Eyebrow>本节脉络</Eyebrow>
-            <div className="margin-toc">
-              {primary.map((step, i) => (
-                <button
-                  key={step.label}
-                  onClick={() =>
-                    document.getElementById(`step-${i}`)?.scrollIntoView({
-                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                        .matches
-                        ? "instant"
-                        : "smooth",
-                      block: "start",
-                    })
-                  }
-                >
-                  <span>{String(i + 1).padStart(2, "0")}</span>
-                  {step.label}
-                </button>
-              ))}
-              {bodySections.map((section) => (
-                <button
-                  key={section.id}
-                  onClick={() =>
-                    document.getElementById(section.id)?.scrollIntoView({
-                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                        .matches
-                        ? "instant"
-                        : "smooth",
-                      block: "start",
-                    })
-                  }
-                >
-                  <span>§</span>
-                  {section.text}
-                </button>
-              ))}
-              <button
-                onClick={() =>
-                  document
-                    .getElementById("minimal-code")
-                    ?.scrollIntoView({ block: "start" })
-                }
-              >
-                <Braces size={14} />
-                源码与本地运行
-              </button>
-              {observe.map((step, i) => (
-                <button
-                  key={step.label}
-                  onClick={() =>
-                    document
-                      .getElementById(`step-${splitIndex + i}`)
-                      ?.scrollIntoView({
-                        behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                          .matches
-                          ? "instant"
-                          : "smooth",
-                        block: "start",
-                      })
-                  }
-                >
-                  <span>{String(splitIndex + i + 1).padStart(2, "0")}</span>
-                  {step.label}
-                </button>
-              ))}
-            </div>
-            <div className="margin-deep">
-              <Lightbulb size={20} />
-              <h3>多问一句为什么</h3>
-              {lesson.relatedLessonIds.map((id) => (
-                <a key={id} href={lessonLink(id)}>
-                  {catalog.lessons.find((item) => item.id === id)?.title}
-                  <ArrowUpRight size={14} />
-                </a>
-              ))}
-            </div>
-            <p className="fine-print">
-              源码与正文来自现有仓库；课程桥接只补充学习动作。
-            </p>
-          </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-
 // 预测与修改共用 catalog 数据；作答按确定性答案比对，复盘内容只存为学习者输入。
 function PracticePage(
   props: PageProps & {
@@ -1655,66 +623,43 @@ function PracticePage(
   )!;
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <Eyebrow>预测 · 观察 · 修改</Eyebrow>
-          <h1>在运行之前，先有自己的判断。</h1>
-          <p>预测可以确定性判定；修改题请在自己的副本运行，再记录差异。</p>
+      <div className="drill-controls">
+        <div className="tabs" role="tablist" aria-label="练习类型">
+          <button
+            role="tab"
+            aria-selected={tab === "predict"}
+            onClick={() => {
+              props.onSelect("A1");
+            }}
+          >
+            输出预测 <span>{catalog.predictions.length}</span>
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === "modify"}
+            onClick={() => {
+              props.onSelect("B1");
+            }}
+          >
+            条件修改 <span>{catalog.modifications.length}</span>
+          </button>
         </div>
-        <a href={labLink()} className="text-link heading-link">
-          进入独立练习 <ArrowRight size={16} />
-        </a>
+        <label className="drill-select">
+          <ListTree size={17} /> 换题 <ChevronDown size={14} />
+          <select
+            aria-label={tab === "predict" ? "预测题选择" : "修改题选择"}
+            value={tab === "predict" ? selected : modification}
+            onChange={(event) => props.onSelect(event.target.value)}
+          >
+            {(tab === "predict" ? catalog.predictions : catalog.modifications).map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.id} · {entry.title}{props.state.predictions[entry.id]?.correct ? " ✓" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <div className="tabs" role="tablist" aria-label="练习类型">
-        <button
-          role="tab"
-          aria-selected={tab === "predict"}
-          onClick={() => {
-            props.onSelect("A1");
-          }}
-        >
-          输出预测 <span>{catalog.predictions.length}</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === "modify"}
-          onClick={() => {
-            props.onSelect("B1");
-          }}
-        >
-          条件修改 <span>{catalog.modifications.length}</span>
-        </button>
-      </div>
-      <div className="practice-layout">
-        <nav
-          className="practice-picker"
-          aria-label={tab === "predict" ? "预测题选择" : "修改题选择"}
-        >
-          {(tab === "predict"
-            ? catalog.predictions
-            : catalog.modifications
-          ).map((entry) => (
-            <button
-              key={entry.id}
-              className={
-                (tab === "predict" ? selected : modification) === entry.id
-                  ? "selected"
-                  : ""
-              }
-              onClick={() => {
-                props.onSelect(entry.id);
-              }}
-            >
-              <span>{entry.id}</span>
-              <strong>{entry.title}</strong>
-              {props.state.predictions[entry.id]?.correct ? (
-                <Check size={16} />
-              ) : (
-                <ChevronRight size={16} />
-              )}
-            </button>
-          ))}
-        </nav>
+      <div className="drill-content">
         <section className="practice-work">
           {tab === "predict" ? (
             <PredictionCard
@@ -1725,8 +670,7 @@ function PracticePage(
             />
           ) : (
             <>
-              <Eyebrow>条件修改 · {item.id.toUpperCase()}</Eyebrow>
-              <h2>{item.title}</h2>
+              <h1><span aria-hidden="true">{item.id}</span>{item.title}</h1>
               {item.note && (
                 <div className="notice warning">
                   <CircleAlert size={18} />
@@ -1812,11 +756,7 @@ function PredictionCard({
   };
   return (
     <>
-      <div className="practice-title">
-        <Eyebrow>预测题 · {prediction.id.toUpperCase()}</Eyebrow>
-        <Badge tone="current">确定性判定</Badge>
-      </div>
-      <h2>{prediction.title}</h2>
+      <h1><span aria-hidden="true">{prediction.id}</span>{prediction.title}</h1>
       <Markdown text={prediction.prompt} sourcePath={prediction.sourcePath} />
       <Code
         code={
@@ -2016,47 +956,36 @@ function LabPage({
   };
   return (
     <>
-      <div className="lab-heading">
-        <div>
-          <Eyebrow>
-            编程实验室 <span>01 · 动手构建</span>
-          </Eyebrow>
-          <h1>让思路，经得起运行。</h1>
-        </div>
+      <div className="drill-lab-heading">
+        <h1>{exercise.title}</h1>
+        <label className="drill-select">
+          <ListTree size={17} /> 换题 <ChevronDown size={14} />
+          <select aria-label="切换编程题" value={exercise.id}
+            onChange={(event) => { location.hash = labLink(event.target.value); }}>
+            {catalog.exercises.map((item, index) => (
+              <option value={item.id} key={item.id}>
+                {String(index + 1).padStart(2, "0")} · {item.title}{state.drafts[item.id] ? " · 有草稿" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           className="button secondary"
           onClick={() => onTutor(exercise)}
         >
           <Sparkles size={17} />
-          课程辅导 <span className="keycap">L1–L4</span>
+          课程辅导
         </button>
       </div>
-      <nav className="exercise-tabs" aria-label="独立编程练习">
-        {catalog.exercises.map((item, index) => (
-          <a
-            href={labLink(item.id)}
-            aria-current={item.id === exercise.id ? "page" : undefined}
-            className={item.id === exercise.id ? "active" : ""}
-            key={item.id}
-          >
-            <span>{String(index + 1).padStart(2, "0")}</span>
-            {item.title}
-            {state.drafts[item.id] && (
-              <span className="draft-dot" aria-label="有草稿" />
-            )}
-          </a>
-        ))}
-      </nav>
+      {studioTasks.some(({ id }) => id === exercise.id) && (
+        <a className="st-lab-link" href={`#/studio/${exercise.id}`}>
+          <Code2 size={18} /> 在训练工坊批量测试
+          <small>使用标准输入，草稿独立保存</small>
+          <ArrowUpRight size={16} />
+        </a>
+      )}
       <div className="lab-workspace">
         <section className="problem-pane">
-          <div className="problem-heading">
-            <Eyebrow>
-              练习 {" "}
-              {String(catalog.exercises.indexOf(exercise) + 1).padStart(2, "0")}
-            </Eyebrow>
-            <Badge>独立实现</Badge>
-          </div>
-          <h2>{exercise.title}</h2>
           <Markdown
             text={exercise.markdown}
             sourcePath={exercise.sourcePath}
@@ -2068,34 +997,26 @@ function LabPage({
               <span>{exercise.note}</span>
             </div>
           )}
-          <div className="problem-links">
-            {exercise.lessonIds.map((id) => (
-              <a href={lessonLink(id)} key={id}>
-                <BookOpen size={15} />
-                {catalog.lessons.find((item) => item.id === id)?.title}
-                <ArrowUpRight size={14} />
-              </a>
-            ))}
-          </div>
-          <div className="hint-teaser">
-            <Lightbulb size={21} />
-            <div>
-              <strong>卡住时，只前进一步。</strong>
-              <p>从理解问题开始，每次解锁一级。</p>
-              <button
-                className="text-link"
-                onClick={() => onTutor(exercise)}
-              >
-                打开课程提示 <ArrowRight size={15} />
-              </button>
-            </div>
-          </div>
+          {exercise.lessonIds.length > 0 && (
+            <details className="lab-lessons">
+              <summary>相关课程 <ChevronDown size={16} /></summary>
+              <div className="problem-links">
+                {exercise.lessonIds.map((id) => (
+                  <a href={lessonLink(id)} key={id}>
+                    <BookOpen size={15} />
+                    {catalog.lessons.find((item) => item.id === id)?.title}
+                    <ArrowUpRight size={14} />
+                  </a>
+                ))}
+              </div>
+            </details>
+          )}
           <details className="reference-access">
             <summary>
-              完成后，再对照参考 <ChevronDown size={16} />
+              查看参考实现 <ChevronDown size={16} />
             </summary>
             <p className="fine-print">
-              不会填入你的编辑器；查看行为将单独记录。
+              查看会留记录，草稿保持原样。
             </p>
             {exercise.referencePaths.map((path) => (
               <button
@@ -2434,7 +1355,7 @@ function ReflectionForm({ state, change, id }: PageProps & { id: string }) {
   return (
     <section className="reflection-form" aria-label="本次学习复盘">
       <SectionTitle
-        title="留下一点自己的理解"
+        title="练习复盘"
         action={<span className="fine-print">自动保存</span>}
       />
       <div className="reflection-fields">
@@ -2482,211 +1403,6 @@ function ReflectionForm({ state, change, id }: PageProps & { id: string }) {
         把这个问题留到下次复习
       </label>
     </section>
-  );
-}
-
-// 汇总阅读、草稿、预测、参考查看和实测记录，明确区分记录行为与独立完成证据。
-function ReviewPage({ state, onData }: PageProps & { onData: () => void }) {
-  const read = Object.values(state.lessons).filter((item) => item.read).length;
-  const drafts = Object.keys(state.drafts).length;
-  const evidence = state.evidence.length;
-  const hints = Object.keys(state.hints).filter(
-    (id) => state.hints[id] > 0,
-  ).length;
-  const reflections = Object.entries(state.reflections).sort(
-    (a, b) => Date.parse(b[1].updatedAt) - Date.parse(a[1].updatedAt),
-  );
-  // 公开基线（public-progress.md 脱敏产物）只是默认路线状态，与浏览器内证据、私有真实进度是三回事。
-  const baselineStage =
-    catalog.stages.find((stage) => stage.status === "学习中") ??
-    catalog.stages[0];
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <Eyebrow>
-            学习证据 <span>复盘 · 反思</span>
-          </Eyebrow>
-          <h1>用证据，看见理解的形状。</h1>
-          <p>记录做过什么、遇见什么。掌握程度，留给独立实现来回答。</p>
-        </div>
-        <button className="button secondary heading-link" onClick={onData}>
-          <ArrowDownToLine size={17} />
-          备份学习记录
-        </button>
-      </div>
-      <div className="evidence-metrics">
-        {[
-          {
-            value: read,
-            label: "标记已阅读",
-            detail: "阅读是起点",
-            icon: BookOpen,
-          },
-          {
-            value: drafts,
-            label: "有代码草稿",
-            detail: "保留亲自尝试",
-            icon: Code2,
-          },
-          {
-            value: evidence,
-            label: "本地实测记录",
-            detail: "仅对应所列案例",
-            icon: ShieldCheck,
-          },
-          {
-            value: hints,
-            label: "使用课程提示",
-            detail: "提示不隐藏记录",
-            icon: Lightbulb,
-          },
-        ].map(({ value, label, detail, icon: Icon }) => (
-          <div key={label}>
-            <Icon size={20} />
-            <strong>{String(value).padStart(2, "0")}</strong>
-            <span>{label}</span>
-            <small>{detail}</small>
-          </div>
-        ))}
-      </div>
-      <div className="notice">
-        <ShieldCheck size={20} />
-        <span>
-          阶段状态以公开基线为准：public-progress.md 当前标记{" "}
-          <strong>
-            Stage {baselineStage.id} · {baselineStage.status}
-          </strong>{" "}
-          ——这是公开默认路线状态，不是个人真实进度。本页记录的是浏览器内的阅读、练习与实测证据，不会覆盖或上调阶段状态，参考代码也不作为个人掌握证据。
-        </span>
-        <a href="#/document/progress-source" className="text-link">
-          查看原文 <ArrowUpRight size={15} />
-        </a>
-      </div>
-      <TopicReview state={state} />
-      <div className="review-grid">
-        <section>
-          <SectionTitle index="01" title="独立练习，分别看待" />
-          <div className="evidence-table">
-            <div className="evidence-table-head">
-              <span>练习</span>
-              <span>尝试 / 帮助 / 实测</span>
-            </div>
-            {catalog.exercises.map((exercise) => (
-              <a
-                className="evidence-row"
-                href={labLink(exercise.id)}
-                key={exercise.id}
-              >
-                <div>
-                  <strong>{exercise.title}</strong>
-                  <small>
-                    {state.drafts[exercise.id]
-                      ? dateLabel(state.drafts[exercise.id].updatedAt)
-                      : "还没有代码尝试"}
-                  </small>
-                </div>
-                <div className="evidence-tags">
-                  <Badge>
-                    {state.drafts[exercise.id] ? "有草稿" : "待尝试"}
-                  </Badge>
-                  {state.hints[exercise.id] ? (
-                    <Badge tone="warning">
-                      提示 L{state.hints[exercise.id]}
-                    </Badge>
-                  ) : (
-                    <Badge>未用提示</Badge>
-                  )}
-                  {state.referenceViews[exercise.id] && (
-                    <Badge tone="warning">已看参考</Badge>
-                  )}
-                  {state.evidence.some(
-                    (item) => item.exerciseId === exercise.id,
-                  ) && <Badge tone="current">有实测记录</Badge>}
-                </div>
-                <ChevronRight size={16} />
-              </a>
-            ))}
-          </div>
-          <SectionTitle index="02" title="预测与心智模型" />
-          <div className="prediction-records">
-            {catalog.predictions.map((item) => (
-              <a href={`#/practice/${item.id}`} key={item.id}>
-                <span>{item.id}</span>
-                <strong>{item.title}</strong>
-                <Badge
-                  tone={state.predictions[item.id]?.correct ? "current" : ""}
-                >
-                  {!state.predictions[item.id]
-                    ? "待预测"
-                    : state.predictions[item.id].correct
-                      ? "预测正确"
-                      : "再想一遍"}
-                </Badge>
-                {state.referenceViews[item.id] && <small>已看解析</small>}
-              </a>
-            ))}
-          </div>
-        </section>
-        <aside>
-          <SectionTitle index="03" title="最近的理解与疑问" />
-          {reflections.length === 0 ? (
-            <div className="empty-reflection">
-              <Braces size={36} />
-              <h3>这里，留给你的发现。</h3>
-              <p>在题目下方写下错误、原因和下一步，下一次从这里接上思路。</p>
-              <a className="text-link" href={labLink()}>
-                去尝试第一道练习 <ArrowRight size={15} />
-              </a>
-            </div>
-          ) : (
-            reflections.map(([id, item]) => (
-              <article key={id} className="reflection-note">
-                <header>
-                  <span>
-                    {catalog.exercises.find((entry) => entry.id === id)
-                      ?.title ??
-                      catalog.predictions.find((entry) => entry.id === id)
-                        ?.title ??
-                      topicById.get(id)?.title ?? id}
-                  </span>
-                  <small>{dateLabel(item.updatedAt)}</small>
-                </header>
-                {item.needsReview && <Badge tone="warning">需要复习</Badge>}
-                {item.error && (
-                  <p>
-                    <strong>遇见</strong>
-                    {item.error}
-                  </p>
-                )}
-                {item.understanding && (
-                  <p>
-                    <strong>理解</strong>
-                    {item.understanding}
-                  </p>
-                )}
-                {item.nextStep && (
-                  <p>
-                    <strong>下一步</strong>
-                    {item.nextStep}
-                  </p>
-                )}
-                <a
-                  className="text-link"
-                  href={
-                    catalog.exercises.some((entry) => entry.id === id)
-                      ? labLink(id)
-                      : topicById.get(id)?.href ?? `#/practice/${id}`
-                  }
-                >
-                  返回现场 <ArrowUpRight size={14} />
-                </a>
-              </article>
-            ))
-          )}
-        </aside>
-      </div>
-    </>
   );
 }
 

@@ -12,5 +12,3 @@ public/reference/
 .env
 .env.*
 !.env.example
-*.evidence.json
-*.backup.json

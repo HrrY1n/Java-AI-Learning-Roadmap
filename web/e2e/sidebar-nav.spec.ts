@@ -2,12 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 // V1.9 侧边导航信息架构回归：分组、选中态、深链接、搜索跳转、历史、键盘、
-// 短屏三段式布局、移动抽屉滚动与底栏，以及侧栏/抽屉的 WCAG AA 扫描。
+// 短屏滚动、移动抽屉和底栏，以及侧栏/抽屉的 WCAG AA 扫描。
 const PRIMARY = [
   "学习工作台",
   "学习路线",
   "专题学习",
+  "训练工坊",
   "编程实验室",
+  "预测与修改",
   "学习记录",
 ];
 
@@ -27,7 +29,7 @@ async function open(page: Page, hash: string) {
 test.describe("侧边导航信息架构", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("桌面：五个主要入口 + 场景分组，首页选中且底栏固定", async ({ page }) => {
+  test("桌面：首页有七个主要入口，三个目录默认收起", async ({ page }) => {
     await open(page, "#/home");
     const nav = sidebar(page);
 
@@ -36,9 +38,10 @@ test.describe("侧边导航信息架构", () => {
         nav.getByRole("link", { name, exact: true }),
       ).toBeVisible();
     }
-    for (const group of ["主要入口", "Java 主线", "专题课程", "动手实践", "资料与底稿"]) {
-      await expect(nav.getByText(group, { exact: true }).first()).toBeVisible();
-    }
+    await expect(nav.locator("summary")).toHaveText(["Java 主线", "专题课程", "学习资料"]);
+    await expect(nav.locator("details[open]")).toHaveCount(0);
+    await expect(nav.locator(".nav-group-static a")).toHaveText(PRIMARY);
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
     await expect(
       nav.getByRole("link", { name: "学习工作台", exact: true }),
@@ -48,11 +51,9 @@ test.describe("侧边导航信息架构", () => {
     await expect(nav.locator(".sidebar-foot")).toBeVisible();
     await expect(nav.locator(".sidebar-foot").getByRole("button")).toBeVisible();
 
-    // 中部独立滚动；侧栏自身不产生横向溢出
-    const metrics = await nav.locator(".nav-scroll").evaluate((element) => ({
-      scrollable: element.scrollHeight > element.clientHeight,
-    }));
-    expect(metrics.scrollable).toBe(true);
+    await nav.locator("summary").filter({ hasText: "学习资料" }).click();
+    await expect(nav.getByRole("link", { name: "入门指南" })).toHaveAttribute("href", "#/document/stage01-guide");
+    await expect(nav.locator('a[href="#/document/stage01-guide"]')).toHaveCount(1);
     const overflow = await nav.evaluate(
       (element) => element.scrollWidth - element.clientWidth,
     );
@@ -64,7 +65,8 @@ test.describe("侧边导航信息架构", () => {
   }) => {
     await open(page, "#/lesson/s02-class-basics");
     const nav = sidebar(page);
-    // Stage 行与课行共享同一 href；用课程标题锁定“当前课”这一条
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(nav.locator('a[href="#/lesson/day01"]')).toHaveCount(0);
     const activeLesson = nav.getByRole("link", {
       name: "类与对象入门",
       exact: true,
@@ -77,14 +79,13 @@ test.describe("侧边导航信息架构", () => {
       .first();
     await expect(mainline).toHaveAttribute("open", "");
 
-    const inScrollView = await activeLesson.evaluate((element) => {
+    await expect.poll(() => activeLesson.evaluate((element) => {
       const scroller = element.closest(".nav-scroll");
       if (!scroller) return false;
       const item = element.getBoundingClientRect();
       const view = scroller.getBoundingClientRect();
       return item.top >= view.top - 1 && item.bottom <= view.bottom + 1;
-    });
-    expect(inScrollView).toBe(true);
+    })).toBe(true);
   });
 
   test("全局搜索跳转到专题后，专题分组与主题条目同步选中", async ({ page }) => {
@@ -100,6 +101,7 @@ test.describe("侧边导航信息架构", () => {
     await expect(
       nav.getByRole("link", { name: /^Hello 算法/ }),
     ).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     const topics = nav
       .locator("details.nav-group-details")
       .filter({ hasText: "专题课程" })
@@ -144,7 +146,7 @@ test.describe("侧边导航信息架构", () => {
   });
 });
 
-test("短屏 1280x540：底栏固定、中部可滚动且当前课可达", async ({ page }) => {
+test("短屏 1280x540：底栏固定，主入口和当前课可在同一区域滚动", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 540 });
   await open(page, "#/lesson/day03");
   const nav = sidebar(page);
@@ -155,14 +157,20 @@ test("短屏 1280x540：底栏固定、中部可滚动且当前课可达", async
   expect(scrollable).toBe(true);
   const active = nav.locator('a.nav-item[href="#/lesson/day03"]');
   await expect(active).toHaveAttribute("aria-current", "page");
-  const visible = await active.evaluate((element) => {
+  await expect.poll(() => active.evaluate((element) => {
     const scroller = element.closest(".nav-scroll");
     if (!scroller) return false;
     const item = element.getBoundingClientRect();
     const view = scroller.getBoundingClientRect();
     return item.top >= view.top - 1 && item.bottom <= view.bottom + 1;
-  });
-  expect(visible).toBe(true);
+  })).toBe(true);
+  const scroller = nav.locator(".nav-scroll");
+  await scroller.evaluate((area) => { area.scrollTop = 0; });
+  await expect(scroller.getByRole("link", { name: "学习工作台", exact: true })).toBeInViewport();
+  await scroller.locator("summary").filter({ hasText: "学习资料" }).click();
+  const guide = scroller.getByRole("link", { name: "入门指南" });
+  await guide.scrollIntoViewIfNeeded();
+  await expect(guide).toBeInViewport();
 });
 
 test("移动抽屉：分组可滚动、入口不丢失、底栏固定、Esc 关闭并归还焦点", async ({
@@ -181,7 +189,7 @@ test("移动抽屉：分组可滚动、入口不丢失、底栏固定、Esc 关�
 
   await drawer
     .locator("summary")
-    .filter({ hasText: "资料与底稿" })
+    .filter({ hasText: "学习资料" })
     .first()
     .click();
   const guide = drawer.getByRole("link", { name: "环境搭建与排查" });
