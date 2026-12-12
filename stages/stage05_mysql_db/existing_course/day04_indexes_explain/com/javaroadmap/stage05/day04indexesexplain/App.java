@@ -10,7 +10,7 @@ import java.sql.Statement;
  * 知识点：B+ 树索引与 EXPLAIN 执行计划对比（全表扫描 ALL vs 索引定位 ref/range + 最左前缀与失效场景）。
  *
  * Observe：观察同一条 SQL 在建索引前后 EXPLAIN 的 type、key、rows、Extra 列的真实变化，
- * 以及跳过了联合索引最左列、或对索引列用算术/前导 % 模糊匹配时，优化器为什么退回全表扫描。
+ * 以及跳过最左列、只选取索引覆盖的列、对 dept_code 使用 LOWER 时，优化器分别选择了什么计划。
  */
 public class App {
     public static void main(String[] args) throws SQLException {
@@ -28,7 +28,7 @@ public class App {
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                     """);
 
-            // 批量插入 500 行测试样本（使用事务+预编译，几十毫秒完成）
+            // 批量插入 500 行测试样本（使用事务和参数绑定）
             conn.setAutoCommit(false);
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO lab_index_bench (dept_code, score, username) VALUES (?, ?, ?)")) {
@@ -52,12 +52,12 @@ public class App {
             stmt.executeUpdate("CREATE INDEX idx_dept_score ON lab_index_bench (dept_code, score)");
             stmt.execute("ANALYZE TABLE lab_index_bench");
 
-            printExplain(stmt, "2) 建联合索引 (dept_code, score) 后（命中 range/ref）", targetSql);
-            printExplain(stmt, "3) 跳过最左列只查 WHERE score >= 80（索引无法定位左列，退回 ALL）",
+            printExplain(stmt, "2) 建联合索引 (dept_code, score) 后，同一条查询", targetSql);
+            printExplain(stmt, "3) 跳过最左列，只查 WHERE score >= 80",
                     "SELECT id, username FROM lab_index_bench WHERE score >= 80");
-            printExplain(stmt, "4) 覆盖索引对比：只查索引自带字段 dept_code, score, id（Extra 出现 Using index，免回表）",
+            printExplain(stmt, "4) 查询的列都由索引覆盖，观察 Extra 是否包含 Using index",
                     "SELECT id, dept_code, score FROM lab_index_bench WHERE dept_code = 'D3' AND score >= 80");
-            printExplain(stmt, "5) 索引列套用函数 LOWER(dept_code) = 'd3'（不能用 B+ 树快速定位，退回全表扫描 ALL）",
+            printExplain(stmt, "5) 索引列套用函数 LOWER(dept_code) = 'd3'，观察实际访问方式",
                     "SELECT id, username FROM lab_index_bench WHERE LOWER(dept_code) = 'd3'");
 
             stmt.executeUpdate("DROP TABLE IF EXISTS lab_index_bench");
@@ -66,7 +66,7 @@ public class App {
 
     private static void printExplain(Statement stmt, String label, String sql) throws SQLException {
         System.out.println("\n=== " + label + " ===");
-        try (ResultSet rs = stmt.executeQuery("EXPLAIN " + sql)) {
+        try (ResultSet rs = stmt.executeQuery("EXPLAIN FORMAT=TRADITIONAL " + sql)) {
             while (rs.next()) {
                 System.out.println("  type=" + rs.getString("type")
                         + " | possible_keys=" + rs.getString("possible_keys")

@@ -17,7 +17,7 @@ public final class App {
         noJournalMetadataFirst();
         noJournalDataFirst();
         writeAheadLog();
-        System.out.println("提示：只有协议三在任何崩溃点都保证“旧值或新值，绝不出现垃圾”。");
+        System.out.println("提示：这个独立新块模型中，协议二也能读到旧值或新值。协议三还可以用持久提交记录重放整笔更新。");
         System.out.println("示例结束。请在本地独立完成练习，不要把演示输出当作生产验证。");
     }
 
@@ -32,21 +32,21 @@ public final class App {
             {"D=旧", "M=指新块", "文件=垃圾（不一致！元数据指向未写的数据块）"},
             {"D=新", "M=指新块", "文件=新值（一致）"}
         };
-        printCrashTable(states);
+        printCrashTable(states, "写 M", "写 D");
     }
 
     /**
-     * 协议二：无日志，先写数据 D 再写元数据 M（顺序正确但没有保护）。
+     * 协议二：无日志，先写独立新数据块 D，再更新元数据指针 M（假定这两步按顺序持久化）。
      * 任何崩溃点最多丢失这次更新，不会出现垃圾。
      */
     private static void noJournalDataFirst() {
-        System.out.println("--- 协议二：无日志，先数据后元数据（一致但无保护）---");
+        System.out.println("--- 协议二：无日志，先写独立新数据块，再更新指针---");
         String[][] states = {
             {"D=旧", "M=指旧块", "文件=旧值（一致，写入丢失）"},
             {"D=新", "M=指旧块", "文件=旧值（一致，写入丢失）"},
             {"D=新", "M=指新块", "文件=新值（一致）"}
         };
-        printCrashTable(states);
+        printCrashTable(states, "写 D", "写 M");
     }
 
     /**
@@ -69,8 +69,7 @@ public final class App {
         }
     }
 
-    private static void printCrashTable(String[][] states) {
-        String[] steps = {"写 M", "写 D"};
+    private static void printCrashTable(String[][] states, String... steps) {
         for (int crashPoint = 0; crashPoint < states.length; crashPoint++) {
             String done = crashPoint == 0 ? "尚未开始" : "已完成：" + steps[crashPoint - 1];
             System.out.println("  崩溃于第 " + crashPoint + " 步后（" + done + "）"

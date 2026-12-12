@@ -4,13 +4,13 @@
     {
       "id": "csapp-overview",
       "title": "系统总览",
-      "description": "建立从源码到硬件与网络的执行链。",
+      "description": "跟踪本地 Java 程序从源码、字节码到进程标准输出的路径。",
       "status": "published",
       "lessons": [
         {
           "id": "csapp-system-tour",
           "title": "计算机系统总览：从 hello 到硬件路径",
-          "summary": "把源码、编译器、OS、硬件和网络放在一条执行链上理解。",
+          "summary": "从 javac 和 javap 跟踪一个本地程序，比较字节码、JVM 进程和标准输出重定向各自负责什么。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -36,7 +36,7 @@
         {
           "id": "csapp-bits-integers",
           "title": "位、字节与整数表示：溢出的物理来源",
-          "summary": "用十六进制、补码和截断理解 Java 整数溢出与符号扩展。",
+          "summary": "计算 int 加法回绕与 byte 窄化后的位模式，用掩码比较同一字节的有符号与无符号读法。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -57,7 +57,7 @@
         {
           "id": "csapp-floating-point",
           "title": "浮点数：二进制近似与舍入边界",
-          "summary": "解释 `0.1 + 0.2 != 0.3`，并建立浮点比较和金额边界。",
+          "summary": "用相邻 double 的间距解释舍入，为测量值选择近似比较，并对照 BigDecimal 的精确十进制比较。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -83,7 +83,7 @@
         {
           "id": "csapp-machine-representation",
           "title": "机器级程序：从 Java 字节码到指令流",
-          "summary": "理解寄存器、栈帧和指令编码，但不把 JVM 栈与 x86-64 栈混为一谈。",
+          "summary": "用 javap -c 查看局部变量槽、操作数栈和跳转，区分 JVM 字节码与目标 CPU 机器指令。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -101,7 +101,7 @@
         {
           "id": "csapp-control-procedures",
           "title": "控制流、过程调用与数组/结构布局",
-          "summary": "理解条件跳转、栈帧与连续数组布局，并对照 JVM 对象模型。",
+          "summary": "对照 System V 的寄存器传参与 JVM 逻辑栈帧，用数组求和检查循环边界和异常。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -127,7 +127,7 @@
         {
           "id": "csapp-processor-pipeline",
           "title": "指令集与流水线：为什么同一段代码不等于同一段时间",
-          "summary": "用 Y86-64 思想理解 ISA、阶段化执行与流水线风险。",
+          "summary": "在五段教学流水线中画出加载后立即使用产生的气泡，试用独立指令填补等待，并区分 ISA 与微架构。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -145,7 +145,7 @@
         {
           "id": "csapp-program-optimization",
           "title": "程序性能：可测、可证伪的优化",
-          "summary": "区分算法复杂度、编译优化、CPU 微架构和真实测量。",
+          "summary": "用相同校验和、输入规模、预热和轮换顺序检验优化是否稳定。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -163,7 +163,7 @@
         {
           "id": "csapp-memory-hierarchy",
           "title": "存储层次与缓存友好访问",
-          "summary": "用行遍历和列遍历展示局部性差异，但不过度承诺固定倍数。",
+          "summary": "对 Java 二维数组分别逐行和逐列求和，核对结果，再用空间局部性解释多轮计时的差异。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -192,7 +192,7 @@
         {
           "id": "csapp-linking",
           "title": "链接、符号与 Java 类加载类比",
-          "summary": "理解静态/动态链接，并准确对照 JVM 类加载与 JAR。",
+          "summary": "对照 C 链接与 JVM 类加载，改变运行时类路径，区分类缺失与依赖版本中方法签名不匹配。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -210,7 +210,7 @@
         {
           "id": "csapp-exceptional-control-flow",
           "title": "异常、进程与系统调用：Java 异常之外的控制流",
-          "summary": "区分语言异常、信号、系统调用错误和进程生命周期。",
+          "summary": "用本地子进程区分启动失败、非零退出和等待超时，解释并发读取输出怎样避免管道阻塞。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -231,7 +231,7 @@
         {
           "id": "csapp-virtual-memory",
           "title": "虚拟内存：地址空间、页表与 Java 堆的边界",
-          "summary": "解释 JVM 堆为什么住在进程虚拟地址空间中。",
+          "summary": "区分进程虚拟地址空间、Java 堆上限和常驻页，解释按需分配、写时复制与文件调页的区别。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -249,7 +249,7 @@
         {
           "id": "csapp-system-io",
           "title": "系统级 I/O 与 Java 文件流",
-          "summary": "把 Java 流、文件描述符、缓冲和关闭语义连接起来。",
+          "summary": "在临时文件上完成字节复制和内容校验，区分短读、EOF、目标截断与资源关闭。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -272,13 +272,13 @@
     {
       "id": "csapp-network-concurrency",
       "title": "网络与并发",
-      "description": "套接字、进程/线程和共享状态。",
+      "description": "用回环套接字检查消息边界，用共享计数与串行比例讨论多核并行。",
       "status": "published",
       "lessons": [
         {
           "id": "csapp-network-programming",
           "title": "套接字编程：本机回环的 TCP echo",
-          "summary": "用 Java 实现受限本机服务，理解连接、读写和关闭。",
+          "summary": "在 IPv4 回环上验证按行请求与回显，再在练习副本中观察缺少换行时的等待和半关闭后的 EOF。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -299,7 +299,7 @@
         {
           "id": "csapp-concurrency",
           "title": "并发编程：进程、线程与共享状态",
-          "summary": "把 CSAPP 的并发模型对照到 Java 线程、Executor 和内存可见性。",
+          "summary": "用共享计数区分原子性与吞吐，再从串行占比估算多核理想加速上限。",
           "status": "published",
           "kind": "code",
           "bookReference": {

@@ -31,7 +31,7 @@ Stage05 以来你验证过很多次 StudentRepository——开个 main、跑一�
 | 批量冲突整批回滚 | `batchRollbackOnConflict` | **事务语义**：回滚后 findById(2) null + 原数据 60 分不变 |
 | 分数 0/100 合法、-1/101 拒绝 | `scoreBoundaries` | **边界值**（0 与 100 是合法边界，不是随便挑的数字） |
 
-**预测运行**：先跑 `./mvnw test`，对照 `Tests run: 12, Failures: 0`。然后阅读 `batchRollbackOnConflict`：先预测"批内第二条抛异常后，id=2 的学生存在吗？id=1 的分数是 60 还是 80？"再读实现里的快照回滚三行代码。
+**预测运行**：先跑 `./mvnw -Dtest=InMemoryStudentRepositoryTest test`，对照这个仓库测试类的 `Tests run: 12, Failures: 0`。运行整个模块的 `./mvnw test` 还会执行课 3 的 HTTP 用例。然后阅读 `batchRollbackOnConflict`：先预测"批内第二条抛异常后，id=2 的学生存在吗？id=1 的分数是 60 还是 80？"再读实现里的快照回滚三行代码。
 
 ## 4. 修改一个条件：亲手制造三种测试失败
 

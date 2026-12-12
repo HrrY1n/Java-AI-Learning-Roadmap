@@ -14,17 +14,19 @@ public class App {
 
     // 算法 A：累加求和 O(n)
     public static long sumLinear(long n) {
+        if (n < 0) throw new IllegalArgumentException("n 必须非负");
         long sum = 0;
         for (long i = 1; i <= n; i++) {
-            sum += i;
+            sum = Math.addExact(sum, i);
         }
         return sum;
     }
 
     // 算法 B：高斯公式求和 O(1)
-    // 边界提醒：n*(n+1) 在 long 下 n ≥ 3,037,000,500（约 3.04e9）就绕回为负——O(1) 只描述步数，不代表任意输入都安全
+    // 边界提醒：n*(n+1) 在 long 下 n = 3,037,000,500 时首次溢出；本例用精确运算在溢出时抛出异常——O(1) 只描述步数，不代表任意输入都安全
     public static long sumConstant(long n) {
-        return n * (n + 1) / 2;
+        if (n < 0) throw new IllegalArgumentException("n 必须非负");
+        return Math.multiplyExact(n, Math.addExact(n, 1)) / 2;
     }
 
     public static void main(String[] args) {
@@ -39,7 +41,7 @@ public class App {
         System.out.println("计算结果一致性：" + (resultA == resultB));
 
         // 观察：当 n 从 1,000 放大到 1,000,000,000 时，
-        // O(n) 的运算次数同步放大 100 万倍，而 O(1) 仍是恒定 3 次基础运算。
+        // 循环次数放大 100 万倍。只计公式中的加、乘、除，仍为 3 次算术运算。
         System.out.println("复杂度启示：选择更优渐近复杂度的算法，在规模扩大时有质的差距。");
     }
 }

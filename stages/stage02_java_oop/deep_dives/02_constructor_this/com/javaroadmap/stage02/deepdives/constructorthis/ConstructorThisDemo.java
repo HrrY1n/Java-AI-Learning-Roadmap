@@ -4,8 +4,8 @@ package com.javaroadmap.stage02.deepdives.constructorthis;
  * 深化课 02：构造方法与 this——对象如何带着合法状态出生。
  *
  * Observe：预测四段输出与注释实验的报错位置，再运行核对。
- * Modify：把单参构造器里的 this(name, 18) 挪到 println 后面，观察 javac 限制；
- *         取消第三段注释验证构造期拦截异常。
+ * Modify：在 this(name, 18) 前打印形参 name，比较 --release 17 与 Java 25 的编译结果；
+ *         取消第四段注释验证构造期拦截异常。
  */
 public class ConstructorThisDemo {
     public static void main(String[] args) {
@@ -40,7 +40,7 @@ class Person {
         this.age = age;
     }
 
-    // 委托构造器：this(...) 必须是第一条语句，复用双参构造器的校验与赋值。
+    // 委托构造器：把 this(...) 放在首句，兼容旧版本，并复用双参构造器的校验与赋值。
     Person(String name) {
         this(name, 18);
     }

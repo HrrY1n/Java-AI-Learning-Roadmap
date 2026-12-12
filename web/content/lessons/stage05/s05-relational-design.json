@@ -23,7 +23,7 @@
     },
     {
       "label": "修改一个条件",
-      "body": "在 sql/02_relations_and_joins.sql 的 LEFT JOIN 查询末尾加上 WHERE c.course_code = 'JAVA101' 并运行——亲眼观察小刚为什么会消失（LEFT JOIN 退化成 INNER JOIN）。"
+      "body": "在隔离测试库先按顺序执行 sql/01_constraints.sql 和 02_relations_and_joins.sql。复制第二条 SELECT，把 WHERE c.course_code = 'JAVA101' 写在 ORDER BY 之前。记录小明、小红、小刚各有几行，并解释小刚的去向。"
     },
     {
       "label": "独立练习",

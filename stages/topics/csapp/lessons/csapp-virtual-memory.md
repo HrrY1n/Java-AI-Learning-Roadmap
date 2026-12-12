@@ -7,7 +7,7 @@ Java 设置 `-Xmx2g` 后，操作系统进程占用可能仍大于 2GB。
 虚拟内存是操作系统的地址转换机制；JVM 堆只是其中一块映射区域，还有元空间、线程栈、代码缓存和本地库。
 
 ## 3. Concept：核心概念
-CPU 用页表把虚拟地址翻译成物理地址；缺页处理把页从磁盘调入。堆之上还有动态内存分配：分配器（如 C 的 malloc、JVM 的 GC 堆）在用户态管理空闲块，用空闲列表等结构应对碎片与申请大小差异。JVM 堆由运行时管理 GC，但底层仍受操作系统虚拟内存限制。
+CPU 用页表把虚拟地址翻译成物理地址；缺页可能按需分配零页、完成写时复制或从文件调页。命中页缓存时也可能完全没有磁盘读取。堆之上还有动态内存分配：分配器（如 C 的 malloc、JVM 的 GC 堆）在用户态管理空闲块，用空闲列表等结构应对碎片与申请大小差异。JVM 堆由运行时管理 GC，但底层仍受操作系统虚拟内存限制。
 
 ## 4. Mental Model：把机制装进一张图
 `Java 引用 -> JVM 堆对象 -> 进程虚拟地址 -> 页表 -> 物理页`。不要把 Java 引用当作物理地址。
@@ -15,6 +15,7 @@ CPU 用页表把虚拟地址翻译成物理地址；缺页处理把页从磁盘�
 ## 5. Minimal Code：最小示例
 ```java
 List<byte[]> buffers = new ArrayList<>();
+buffers.add(new byte[1024 * 1024]);
 Runtime runtime = Runtime.getRuntime();
 System.out.println(runtime.maxMemory());
 ```

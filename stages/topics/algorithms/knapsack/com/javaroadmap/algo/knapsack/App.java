@@ -11,15 +11,24 @@ import java.util.Arrays;
  */
 public class App {
 
-    // 0-1 背包（纯算法）：dp[i][c] = 前 i 件物品、容量 c 下的最大价值。
-    // 只计算不输出——返回完整 DP 表，最大价值就是最后一格，便于独立测试与复用。
+    static void validateItems(int[] weights, int[] values, int cap) {
+        if (cap < 0 || weights.length != values.length) {
+            throw new IllegalArgumentException("容量须非负，重量与价值必须一一对应");
+        }
+        for (int weight : weights) {
+            if (weight <= 0) throw new IllegalArgumentException("物品重量必须为正");
+        }
+    }
+
+    // 0-1 背包的 dp[i][c] 表示前 i 件物品在容量 c 下能达到的最大价值。
     static int[][] knapsack01Table(int[] weights, int[] values, int cap) {
+        validateItems(weights, values, cap);
         int[][] dp = new int[weights.length + 1][cap + 1];
         for (int i = 1; i <= weights.length; i++) {
             for (int c = 0; c <= cap; c++) {
                 dp[i][c] = dp[i - 1][c]; // 不拿第 i 件
                 if (weights[i - 1] <= c) { // 拿得起才考虑拿：价值 = 去掉它后的最优 + 本件价值
-                    int take = dp[i - 1][c - weights[i - 1]] + values[i - 1];
+                    int take = Math.addExact(dp[i - 1][c - weights[i - 1]], values[i - 1]);
                     if (take > dp[i][c]) dp[i][c] = take;
                 }
             }
@@ -35,10 +44,11 @@ public class App {
 
     // 完全背包：滚动到一行；内层正序遍历，dp[c - w] 是"本行"，同一物品可重复拿
     static int unboundedKnapsack(int[] weights, int[] values, int cap) {
+        validateItems(weights, values, cap);
         int[] dp = new int[cap + 1];
         for (int i = 0; i < weights.length; i++) {
             for (int c = weights[i]; c <= cap; c++) {
-                dp[c] = Math.max(dp[c], dp[c - weights[i]] + values[i]);
+                dp[c] = Math.max(dp[c], Math.addExact(dp[c - weights[i]], values[i]));
             }
         }
         return dp[cap];

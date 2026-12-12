@@ -11,14 +11,13 @@ package com.javaroadmap.stage01.deepdives.jvmstart;
  *   1) java -cp out com.javaroadmap.stage01.deepdives.jvmstart.MainAnatomyDemo
  *   2) 同上，但在末尾追加参数： hello 42
  *
- * Modify：把 main 的参数 String[] args 改名 anything 试试（应无影响）；
- *         再删掉 static 运行并记录你的 JDK 版本与结果——JDK 24 及以前报"找不到 main 方法"，
- *         JDK 25 起因 JEP 512 放宽而可能仍能运行。课程代码统一写全 public static 以保证可移植。
+ * Modify：在副本中一起改名形参和方法体中的引用。试着把整个方法换成无参 void main()，
+ *         比较传统启动方式与 JDK 25 的行为（见本课 README）。
  */
 public class MainAnatomyDemo {
 
-    // public：JVM 要能从任何地方调用它。
-    // static：调用 main 时还没有任何对象存在，它必须属于类本身而不是某个对象。
+    // public 是传统入口的访问级别。
+    // static 使启动器可以直接通过类调用这个方法。
     // void：main 自身不返回结果；程序的状态通过输出、文件等副作用体现。
     // String[] args：启动命令里跟在类名后面的参数，由 JVM 装进这个字符串数组。
     public static void main(String[] args) {
@@ -28,7 +27,7 @@ public class MainAnatomyDemo {
             System.out.println("args[" + i + "] = " + args[i]);
         }
 
-        // 为什么下标写 args.length 而不是 args.length - 1？——i < length 已经保证了 i 最大只到 length - 1。
+        // 循环条件 i < args.length 保证最后一个有效下标是 args.length - 1。
         // 如果写成 i <= args.length，最后一次循环就会越界（见 03_array_memory 深化课）。
     }
 }

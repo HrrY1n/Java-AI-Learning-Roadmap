@@ -10,24 +10,27 @@
 虚拟地址拆分为虚拟页号和页内偏移；页表把虚拟页映射到物理帧。TLB 缓存映射，多级页表节省空间但增加间接层次。
 
 ## 4. Mental Model：把机制装进一张图
-`VPN -> TLB / 页表 -> PFN + offset -> 物理地址`。
+`物理地址 = (物理帧号 << 页内偏移位数) | 页内偏移`。页表和 TLB 给出的是帧号；先换算成页框基址，才能加上偏移。
+
+TLB 未命中只说明翻译缓存里没有所需条目。若页已驻留，可从页表取得帧号并填充 TLB 后继续，无需磁盘。若映射不存在、权限不符或该页尚未驻留，则交给 OS 分别处理。
 
 ## 5. Minimal Code：最小示例
 ```java
-int PAGE_BITS = 12;
+int pageBits = 12;
 long virtual = 0x1234_5678L;
-long vpn = virtual >>> PAGE_BITS;
-long offset = virtual & ((1L << PAGE_BITS) - 1);
+long vpn = virtual >>> pageBits;
+long offset = virtual & ((1L << pageBits) - 1);
+System.out.printf("VPN=%x，offset=%x，重组=%x%n", vpn, offset, (vpn << pageBits) | offset);
 ```
 
 ## 6. Observe：先预测，再运行
 先用十六进制输出 VPN 和 offset，再验证二者拼回原地址。
 
 ## 7. Modify：只改一个有意义的条件
-把 `PAGE_BITS` 改为 20，观察同样地址下 VPN 与偏移的变化。
+在 JShell 中将 pageBits 改为 20，并重新执行 vpn、offset 和 printf 三行。赋给变量的旧计算结果不会自动随 pageBits 改变。
 
 ## 8. Exercise：独立完成
-实现 `splitVirtualAddress(virtual, pageBits)`，并用注释说明这是教学模型，不代表真实多级页表。
+实现 splitVirtualAddress(virtual, pageBits)。假设使用 64 位无符号位模式，将本题参数限定在 1 到 63，并检验非法参数。Java long 移位会将位数按 64 取模，例如 1L << 64 与 1L 的位型相同。
 
 ## 9. Real Usage：联系 Java 与工程实践
 分析内存映射、大页和顺序 I/O 性能时，用分页模型解释趋势。

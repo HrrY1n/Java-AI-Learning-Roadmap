@@ -4,31 +4,36 @@
 同一交换机下两台机器通信正常，跨网段却失败。
 
 ## 2. Why：为什么这个问题值得系统理解
-链路层负责相邻节点间帧传输，MAC 寻址和交换机学习与 IP 路由不同。
+交换机根据帧的目的地址决定向哪些端口转发，路由器根据目的 IP 决定下一跳。跨网段故障要先查主机能不能到达网关。
 
 ## 3. Concept：核心概念
-链路层提供成帧、差错检测、介质访问和本地交付；ARP 把 IP 映射到 MAC；交换机学习 MAC 地址表。
+以太网把数据封装成帧，帧校验序列可以发现许多传输差错，发现坏帧通常丢弃，不负责让整段业务重发。主机先查路由。若目标在本链路上，就找目标的链路层地址。若需要网关，就找网关的链路层地址。IPv4 在以太网中常用 ARP，IPv6 使用邻居发现。
 
 ## 4. Mental Model：把机制装进一张图
-`IP 决定下一跳 -> ARP 解析 MAC -> 帧在链路上传输`。
+假定普通学习型交换机的三个端口在同一 VLAN，无环路和过滤规则。每次先把源 MAC 和入端口对应起来，再查目的 MAC。未知单播向同一 VLAN 的其余可转发端口泛洪。已知目的仅发往相应端口，目的和入端口相同则过滤。
 
 ## 5. Minimal Code：最小示例
+在 JShell 检查本机回环接口。这里不打印真实硬件地址。
+
 ```java
-NetworkInterface nic = NetworkInterface.getByInetAddress(InetAddress.getLocalHost());
-byte[] mac = nic.getHardwareAddress();
+import java.net.*;
+var nic = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress());
+System.out.println(nic != null && nic.getHardwareAddress() != null);
 ```
 
 ## 6. Observe：先预测，再运行
-打印本机网卡名称和硬件地址（若环境允许），注意这不是远程 MAC。
+结果为 false 时，可能没找到接口，也可能接口没有可读的硬件地址。它无法证明外网不通。再在纸上放置 A、B、C 各占一个端口，地址表初始为空。A→B 学到 A，向 B、C 泛洪。B→A 学到 B，仅发给 A。C→A 学到 C，仅发给 A。
 
 ## 7. Modify：只改一个有意义的条件
-在纸上维护一张交换机 MAC 表：主机 A→B、B→A、C→A 三帧依次到达，写出每帧之后表的内容与转发/泛洪决策，观察“未知单播泛洪”何时变成“已知单播转发”。
+只让 A 的表项在第三帧前老化。此时 C→A 的帧也会发往 B 所在端口，原因是 A 又成了未知目的。即使表项被清除，A 的实际地址也不必改变。
 
 ## 8. Exercise：独立完成
-实现教学版交换机表：输入帧的 src/dst，输出学习表变化和转发行为。
+用 Map 模拟三帧，分别断言学习表和出端口集合。再把 A 和 B 放到同一个入端口后方，验证已知同端口目的不会被转发。
 
 ## 9. Real Usage：联系 Java 与工程实践
-虚拟化网络、VLAN 和云安全组排错需要理解二层与三层边界。
+排查跨网段请求时，先写出目的 IP 和本帧目的 MAC 各属于谁。经过路由器时，下一段链路会重新封装帧。
 
 ## 来源与出处
 《计算机网络：自顶向下方法（原书第 8 版中文版）》第 6 章（印刷页 294-340，PDF 第 313-367 页）。
+
+IPv6 地址解析见 [RFC 4861 第 7 节](https://www.rfc-editor.org/rfc/rfc4861.html#section-7)。

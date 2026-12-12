@@ -7,25 +7,30 @@
 DNS 决定“找谁”，CDN 决定“从哪里取”，两者都会影响可用性和延迟。
 
 ## 3. Concept：核心概念
-DNS 是分层的名称解析系统，记录类型包括 A/AAAA、CNAME、NS 等。CDN 根据位置和负载选择边缘节点；P2P 分发则让对等节点互为来源，两者都在“从哪里取”上做优化。Java `InetAddress` 只做名称解析，不等于 HTTP 请求成功。
+应用通常把主机名交给本机解析机制。它可能命中 Java 或系统缓存，也可能使用本机 hosts 文件。需要 DNS 查询时，递归解析器可以利用缓存，或跟随根、顶级域和权威服务器的委派逐层查询。
+
+A 和 AAAA 记录分别提供 IPv4 与 IPv6 地址，CNAME 给出别名目标，NS 标识某个区域的权威名称服务器。DNS 记录的 TTL 影响解析器能复用该记录多久。CDN 还可以通过地址选择和网络路由把请求送往边缘节点。边缘缓存没命中时仍可能回源取内容。
 
 ## 4. Mental Model：把机制装进一张图
-`域名 -> 缓存/递归解析 -> 权威服务器 -> IP -> 边缘节点`。
+按顺序排查三个问题。名称能解析吗？选中的地址和服务端口能建立连接吗？该节点有没有所需的内容？DNS 的记录过期和 HTTP 的缓存过期是两个独立事件。
 
 ## 5. Minimal Code：最小示例
+在 JShell 里观察本机结果。返回地址的数量和顺序会受机器配置影响。
+
 ```java
-InetAddress address = InetAddress.getByName("localhost");
-System.out.println(address.getHostAddress());
+for (var address : java.net.InetAddress.getAllByName("localhost")) {
+    System.out.println(address.getHostAddress());
+}
 ```
 
 ## 6. Observe：先预测，再运行
-解析 `localhost` 与一个公开域名，比较返回地址和是否可解析。
+运行前预测是否只会出现 127.0.0.1。若出现 `0:0:0:0:0:0:0:1`，它与缩写 `::1` 表示同一个 IPv6 回环地址。即使没有外网，系统也可能解析 localhost，因此这次运行不能证明递归 DNS 正常。
 
 ## 7. Modify：只改一个有意义的条件
-把域名换成不存在的主机，观察 `UnknownHostException`。
+做一个时间实验。假设解析器在第 0 秒缓存一个 A 记录，TTL 为 60 秒，第 20 秒权威服务器修改地址。忽略预取和过期应答，在第 30 秒和第 61 秒分别推演该缓存能否直接使用。第 61 秒必须重新确认，真实系统还可能有其他缓存层。
 
 ## 8. Exercise：独立完成
-实现 `resolveLocalHost()` 并输出地址；解释为什么不建议在生产代码中硬编码外部域名。
+画一个两列检查表，分别记录解析结果和 HTTP 响应。给“名称不可解析”“地址正确但无监听”“节点返回 404”各填一行，标明哪些字段根本无法取得。
 
 ## 9. Real Usage：联系 Java 与工程实践
 多区域部署、故障切换和缓存 TTL 都要理解 DNS 行为。

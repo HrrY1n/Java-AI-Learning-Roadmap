@@ -4,33 +4,45 @@
 监控里同时出现“接口 404”和“接口连不上”两种告警；如果用同一套重试和告警策略处理，要么掩盖故障，要么误报刷屏。
 
 ## 2. Why：为什么这个问题值得系统理解
-404 是服务器给出的应用层应答（TCP 连接已建立、HTTP 响应已返回）；`ConnectException` 是传输层失败（三次握手都没完成，根本没有 HTTP 应答）。二者混为一谈，重试策略就会失真：404 重试通常无意义，连接失败则可能是瞬时故障。
+本实验从回环地址直连 HTTP 服务。404 表明已收到 HTTP 应答，可能是路径错误，也可能是服务不公开该资源。服务停止后新连接通常会被拒绝，客户端拿不到任何 HTTP 状态码。把这两种信号分开，才能决定要检查路径还是监听进程。
 
 ## 3. Concept：核心概念
-HTTP 应答由状态码分类：2xx 成功、4xx 客户端错误（404 资源不存在）、5xx 服务端错误。传输层失败的信号是异常（连接被拒、超时）而不是状态码。JDK 自带 `com.sun.net.httpserver.HttpServer` 可以在本机启动真实 HTTP 服务，配合 `HttpClient` 一次实验就能同时观察三种结果。
+服务端首先匹配上下文。JDK 的 HttpServer 选择匹配请求路径的最长前缀，只注册 /health 会使 /health2 也进入该处理器。本例注册根路径，再用完整路径做判断。查询参数不属于 getPath() 的结果。本例的 `/missing` 和 `/health2` 均命中了根上下文，由 `route` 主动返回 404。
 
 ## 4. Mental Model：把机制装进一张图
-`请求 -> [TCP 连接成功?] 否 -> ConnectException（传输层）`；`是 -> [服务器应答?] -> 200/404/5xx（应用层语义）`。层级不同，处理主体不同：连接失败归网络/容量，404 归路由或资源。
+先核对请求是否得到响应。若收到 HTTP 状态码，就检查方法、目标资源和结果。没有应答时再区分解析失败、建立连接失败和读取超时。发送成功后对方也可能在给出响应前断开。
 
 ## 5. Minimal Code：最小示例
+下列代码来自本课的 `route` 处理器。`respond` 负责写入 UTF-8 正文，HEAD 只发首部。请求结束时由 try 块关闭 exchange。
+
 ```java
-// 本机真实服务：/health 返回 200，/missing 返回 404（完整示例见本课源码）
-server.createContext("/health", exchange -> exchange.sendResponseHeaders(200, 2));
-server.createContext("/missing", exchange -> exchange.sendResponseHeaders(404, 9));
-// 服务停止后再请求 -> ConnectException，连状态码都没有
+if (!"/health".equals(exchange.getRequestURI().getPath())) {
+    respond(exchange, 404, "not found");
+    return;
+}
 ```
 
 ## 6. Observe：先预测，再运行
-先预测三次请求各自的结果（200、404、连接异常），再运行源码核对三行输出。最后把 404 分支的路径改成 `/health2` 再请求，确认只要 TCP 通了，路径不存在也一定得到 404 而不是异常。
+先预测，再运行源码，把状态与正文分开记。
+
+| 实验 | 观察结果 | 原因 |
+| --- | --- | --- |
+| GET /health | 200，正文 ok | 命中健康检查路径 |
+| GET /missing 与 /health2 | 均为 404 | 完整路径不匹配 |
+| HEAD /health | 200，正文为空 | 只取元数据 |
+| 携带原标签的 GET | 304，正文为空 | 本次验证无需重传内容 |
+| 停服后再次 GET | 本机通常得到 ConnectException | 原监听端口已关闭，没有 HTTP 状态码 |
 
 ## 7. Modify：只改一个有意义的条件
-把 `/health` 的响应改成 500，观察监控语义如何变化；或给 `HttpClient` 设置 1 毫秒超时制造读取超时，区分“连接被拒”与“连接后无应答”是两种不同的异常。
+在副本中将精确比较改为 startsWith("/health")，只重复 /health2 实验。它为什么变成了 200？恢复后再试 /health?source=demo，比较 getPath() 与整个 URI。
 
 ## 8. Exercise：独立完成
-在本机实验基础上实现 `probe(String url)`：返回三种结果之一（`OK(200)`、`HTTP(状态码)`、`TRANSPORT(异常类型)`），并写明每种结果对应的重试/告警策略。不要在网络层吞掉应用层错误，也不要把 404 当作需要重试的故障。
+在本机实验中增加“服务在线但暂时不可用”的 503 分支。为成功、HTTP 错误、连接失败、请求超时分别设计结果。保留原始原因，不能把所有异常写成 404。
 
 ## 9. Real Usage：联系 Java 与工程实践
-健康检查、网关路由和第三方调用都需要区分应用层状态与传输层失败：重试连不上（配合退避）、告警 5xx、404 则排查路由或发布。这也是熔断器和重试框架默认策略的分层依据。
+是否重试还要看接口语义、错误是否可能恢复、整体时间预算和重试次数。精确定位问题时保留请求方法、路由、耗时、状态或异常类型，避免记录口令。
 
 ## 来源与出处
 《计算机网络：自顶向下方法（原书第 8 版中文版）》第 2 章 2.2 节（印刷页 63-76，PDF 第 82-95 页）。
+
+前缀匹配规则见 [JDK 25 HttpServer](https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpServer.html)。

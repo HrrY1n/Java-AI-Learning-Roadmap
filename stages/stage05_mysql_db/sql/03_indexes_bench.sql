@@ -1,5 +1,5 @@
 -- 第 4 课：索引、B+树与 EXPLAIN 真实对比
--- 用独立压测表 lab_index_bench（不污染学生表），插入 500 行样本演示无索引全表扫描 vs 联合索引命中与失效
+-- 本脚本只重建独立的空表 lab_index_bench。第 4 课 Java 示例会自行建表、插入 500 行、比较 5 个执行计划，最后删表。
 
 DROP TABLE IF EXISTS lab_index_bench;
 CREATE TABLE lab_index_bench (

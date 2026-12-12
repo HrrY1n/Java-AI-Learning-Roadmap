@@ -27,7 +27,7 @@
     },
     {
       "label": "独立练习",
-      "body": "将一条慢查询 SELECT id FROM lab_index_bench WHERE score + 5 >= 95 改写为等价且能命中索引的形式，并建合适索引后用 EXPLAIN 验证 rows 明显下降。"
+      "body": "在第 5 组 EXPLAIN 之后、程序删表之前追加对照实验。对 SELECT id, username FROM lab_index_bench WHERE score + 5 >= 95 记录执行计划，再为 score 单独建索引，将条件改写为等价的范围条件。比较两次输出的 key、type 和估算的 rows，解释优化器的实际选择。"
     },
     {
       "label": "项目迁移",

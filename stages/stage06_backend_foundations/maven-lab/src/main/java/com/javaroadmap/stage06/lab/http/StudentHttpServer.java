@@ -10,12 +10,16 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -32,6 +36,10 @@ import java.util.stream.Collectors;
  */
 public class StudentHttpServer {
 
+    private static final String COLLECTION = "/api/students";
+    private static final Pattern ITEM = Pattern.compile(COLLECTION + "/([^/]+)");
+    private static final Logger LOG = Logger.getLogger(StudentHttpServer.class.getName());
+
     private final StudentRepository repository;
     private HttpServer server;
 
@@ -43,7 +51,7 @@ public class StudentHttpServer {
         StudentHttpServer app = new StudentHttpServer(new InMemoryStudentRepository());
         app.seed();
         if (args.length > 0 && "--selftest".equals(args[0])) {
-            System.out.println(app.runSelfTest());
+            System.out.print(app.runSelfTest());
             return;
         }
         app.start(8080);
@@ -57,9 +65,9 @@ public class StudentHttpServer {
     }
 
     public int start(int port) throws IOException {
-        server = HttpServer.create(new InetSocketAddress(port), 0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         // 请求分发：一个 context 绑定一条资源路径——Spring 的 @GetMapping 本质上就是这张表的语法糖
-        server.createContext("/api/students", this::handleStudents);
+        server.createContext(COLLECTION, this::handleStudents);
         server.start();
         return server.getAddress().getPort();
     }
@@ -72,39 +80,58 @@ public class StudentHttpServer {
 
     private void handleStudents(HttpExchange exchange) throws IOException {
         try {
-            // 解析请求行：方法 + 路径。URL 里多余的 / 与查询串都要自己处理
-            URI uri = exchange.getRequestURI();
-            String path = uri.getPath().replaceAll("/+$", "");
-            String method = exchange.getRequestMethod();
-
-            if ("GET".equals(method) && "/api/students".equals(path)) {
-                respond(exchange, 200, toJson(repository.findAll()));
-                return;
-            }
-            // 资源路径 /api/students/{id}：手工从路径里"抠"出 id——框架的路由参数替换的就是这段
-            if ("GET".equals(method) && path.matches("/api/students/\\d+")) {
-                int id = Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
-                Optional<Student> found = Optional.ofNullable(repository.findById(id));
-                if (found.isPresent()) {
-                    respond(exchange, 200, toJson(found.get()));
-                } else {
-                    // 状态码语义：404 = 资源不存在，而不是 500（服务器没错，是找的东西没有）
-                    respond(exchange, 404, "{\"error\":\"学生不存在\",\"id\":" + id + "}");
-                }
-                return;
-            }
-            // 分发兜底：/api/students 前缀下没有分支接住的请求 → 405。两种来源：
-            // ① 已知资源 + 不支持的方法（如 POST/DELETE）；② 路径形态不匹配（如 /api/students/abc，
-            //    GET 虽受支持但没有分支能接住这个路径）。405 必须携带 Allow 头列出实际支持的方法（RFC 7231）。
-            // context 按前缀注册，到达本 handler 的请求必然以 /api/students 开头——
-            // 完全未知路径由 JDK 默认 handler 直接 404，不会进入这里（实测）。
-            exchange.getResponseHeaders().set("Allow", "GET");
-            respond(exchange, 405, "{\"error\":\"不支持的方法\",\"method\":\"" + method + "\"}");
-        } catch (Exception e) {
-            // 分发器的兜底异常处理：绝不吞掉根因——状态码 500 + 消息透传给调用方排查
-            respond(exchange, 500, "{\"error\":\"" + e.getClass().getSimpleName() + "\"}");
+            dispatch(exchange);
+        } catch (RuntimeException failure) {
+            LOG.log(Level.SEVERE, "处理学生请求失败", failure);
+            respond(exchange, 500, "{\"error\":\"服务器内部错误\"}");
         } finally {
             exchange.close();
+        }
+    }
+
+    private void dispatch(HttpExchange exchange) throws IOException {
+        // JDK context 匹配前缀；仍需核对完整路径。查询串不属于路径。
+        String path = exchange.getRequestURI().getRawPath().replaceAll("/+$", "");
+        boolean collection = COLLECTION.equals(path);
+        Matcher item = ITEM.matcher(path);
+        if (!collection && !item.matches()) {
+            respond(exchange, 404, "{\"error\":\"路径不存在\"}");
+            return;
+        }
+
+        int id = collection ? 0 : parseId(item.group(1));
+        if (!collection && id == 0) {
+            respond(exchange, 400, "{\"error\":\"学生 id 必须是 int 范围内的正整数\"}");
+            return;
+        }
+
+        String method = exchange.getRequestMethod();
+        if (!"GET".equals(method)) {
+            exchange.getResponseHeaders().set("Allow", "GET");
+            respond(exchange, 405, "{\"error\":\"不支持的方法\",\"method\":\"" + escape(method) + "\"}");
+            return;
+        }
+        if (collection) {
+            respond(exchange, 200, toJson(repository.findAll()));
+            return;
+        }
+        Student student = repository.findById(id);
+        if (student == null) {
+            respond(exchange, 404, "{\"error\":\"学生不存在\",\"id\":" + id + "}");
+        } else {
+            respond(exchange, 200, toJson(student));
+        }
+    }
+
+    /** 学生资源路径使用十进制正整数 id，0 表示格式错误或超出 int 范围。 */
+    private static int parseId(String segment) {
+        // 先按原始路径分段，再解码参数，避免把参数中的 %2F 当成路由分隔符。
+        String decoded = URLDecoder.decode(segment, StandardCharsets.UTF_8);
+        if (!decoded.matches("[0-9]+")) return 0;
+        try {
+            return Integer.parseInt(decoded);
+        } catch (NumberFormatException tooLarge) {
+            return 0;
         }
     }
 
@@ -122,12 +149,33 @@ public class StudentHttpServer {
     }
 
     static String escape(String text) {
-        return text.replace("\\", "\\\\").replace("\"", "\\\"");
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            switch (ch) {
+                case '"' -> result.append("\\\"");
+                case '\\' -> result.append("\\\\");
+                case '\b' -> result.append("\\b");
+                case '\f' -> result.append("\\f");
+                case '\n' -> result.append("\\n");
+                case '\r' -> result.append("\\r");
+                case '\t' -> result.append("\\t");
+                default -> {
+                    if (ch < 0x20) result.append(String.format("\\u%04x", (int) ch));
+                    else result.append(ch);
+                }
+            }
+        }
+        return result.toString();
     }
 
     private void respond(HttpExchange exchange, int status, String json) throws IOException {
-        byte[] body = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        if ("HEAD".equals(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(status, -1);
+            return;
+        }
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(status, body.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);
@@ -140,9 +188,8 @@ public class StudentHttpServer {
      */
     String runSelfTest() throws IOException, InterruptedException {
         int port = start(0); // 端口 0 = 由操作系统分配空闲端口
-        HttpClient client = HttpClient.newHttpClient();
         StringBuilder report = new StringBuilder();
-        try {
+        try (HttpClient client = HttpClient.newHttpClient()) {
             report.append(request(client, port, "/api/students", "GET"));
             report.append(request(client, port, "/api/students/1", "GET"));
             report.append(request(client, port, "/api/students/999", "GET"));
@@ -152,10 +199,12 @@ public class StudentHttpServer {
         return report.toString();
     }
 
-    private String request(HttpClient client, int port, String path, String method)
+    String request(HttpClient client, int port, String path, String method)
             throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .method(method, HttpRequest.BodyPublishers.noBody()).build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        return "GET " + path + " → " + response.statusCode() + " " + response.body() + "\n";
+        String result = method + " " + path + " → " + response.statusCode();
+        return result + (response.body().isEmpty() ? "" : " " + response.body()) + "\n";
     }
 }

@@ -2,7 +2,7 @@
 
 对应示例：`com/javaroadmap/stage01/deepdives/jvmstart/MainAnatomyDemo.java`（本目录即源码根）
 
-**运行后你会看到什么**：两行输出——`main 被调用了，args 长度 = 0`；带参数运行时还会逐个打印参数。看完本文你应该能不看示例说出 `javac` 和 `java` 各自做了什么、`main` 签名每个词为什么必须存在。
+不传参数时只打印一行 `main 被调用了，args 长度 = 0`。在命令尾部加上 `hello 42` 后，第一行的长度变为 2，接下来两行分别打印 `args[0]` 和 `args[1]`。
 
 ## 场景：为什么值得搞清楚这个
 
@@ -17,22 +17,22 @@ App.java --javac--> App.class（字节码） --java--> JVM 加载 --> 调用 mai
 
 ## 必须理解
 
-`public static void main(String[] args)` 不是一个整体，是四个成分叠在一起。注意它们的**强制性不同**：
+课程示例采用 `public static void main(String[] args)`。以下比较 JDK 17、21 的常规启动方式（未启用预览）与 JDK 25 的正式规则。
 
-| 成分 | 作用 | 强制性 |
+| 成分 | 在本课中的作用 | JDK 25 还能怎样写 |
 | --- | --- | --- |
-| `String[] args` | 命令行参数容器（无参数时是长度 0 的数组） | 所有版本硬要求；写成 `String args`（少 `[]`）或 `int[] args` 都无法作为入口启动 |
-| `void` | 程序入口不需要返回值 | 写 `int` 会不匹配入口约定 |
-| `public` | JVM 要能从外部调用它 | JDK 24 及以前硬要求；JDK 25 起放宽（JEP 512） |
-| `static` | 调用时还没有对象存在，方法属于类 | 同上——JDK 25 起连实例方法 main 也能启动 |
+| `String[] args` | 接收类名后面的命令行参数；也可写作 `String... args` | 可以直接写无参 `main()`。单个 `String` 或 `int[]` 都不能作为入口参数。 |
+| `void` | 入口没有返回值 | 仍须写 `void`。 |
+| `public` | 传统入口需要公开访问 | 也接受 `protected` 和包访问级别。 |
+| `static` | 启动器无需创建对象即可调用方法 | 也接受实例方法。启动类此时需要一个可用的非 `private` 无参构造器。 |
 
-**心智模型**：JVM 要按"门铃"找入口。传统门铃是 `public static void main(String[])`，所有 JDK 都认识；JDK 25 起它多认了几种门铃（实例 main 等）。**本仓库所有课程代码统一写全 `public static void main(String[])`**——它在 JDK 17 到 25 上行为完全一致，不为单个版本的宽松特性放弃可移植性。
+课堂采用传统入口，便于同一份代码在 JDK 17、21 和 25 上运行。如果 JDK 25 的启动类同时有无参和带 `String[]` 的合格入口，启动器优先选择带参数的方法，即使命令行没有传入参数。[Java SE 25 语言规范 §12.1.4](https://docs.oracle.com/javase/specs/jls/se25/html/jls-12.html#jls-12.1.4)
 
-`args` 是字符串数组：`java MainAnatomyDemo hello 42` 中 JVM 把 `hello`、`42` 放进数组，**注意 42 也是字符串**，需要数字要自己转换。无参数时它是长度为 0 的数组，不是 null。
+运行下方命令时，`hello` 和 `42` 都以字符串传入。省略这两个词时，启动器传入长度为 0 的数组。
 
 ## 理解原理：三个阶段各自由谁负责
 
-1. **编译阶段（javac）**：检查语法和类型，把源码翻译成字节码。此时**不运行任何逻辑**——除零、数组越界、死循环它一概不管，所以"编译通过"只等于"语法合格"。
+1. **编译阶段（javac）**：检查语法和类型，把源码翻译成字节码。编译这个示例不会执行 `main`。语法和类型检查通过后，运行时仍可能因输入或下标出错。
 2. **类加载（java 启动时）**：JVM 按 `-cp` 给出的位置，用**完整类名**逐级找目录（`com.javaroadmap...` → `com/javaroadmap/...`），把 `.class` 读进内存。找不到就是 `ClassNotFoundException`（见 [排查手册第 4 条](../../../../docs/跨平台问题排查.md)）。
 3. **执行阶段**：JVM 调用 main，程序逐行执行，`System.out.println` 把字符交给"标准输出流"，显示在终端上。
 
@@ -48,14 +48,14 @@ java -cp out com.javaroadmap.stage01.deepdives.jvmstart.MainAnatomyDemo hello 42
 
 ## 动手：修改一个条件
 
-1. 把 `String[] args` 改名为 `String[] anything`——运行不受影响。**参数名是给你看的，类型才是给 JVM 看的**。
-2. 删掉 `static` 再运行，记录你的 JDK 版本与结果：JDK 24 及以前会报"在类中找不到 main 方法"；本机 JDK 25 因为 JEP 512 **可能仍能运行**。无论哪种结果，用一句话回答：课程代码为什么统一写全 `public static`？（答案在上面的心智模型里。）
-3. （拓展）运行 `javap -cp out com.javaroadmap.stage01.deepdives.jvmstart.MainAnatomyDemo`，看 JVM 眼中的类长什么样——这是你第一次直接观察字节码。
+1. 在副本中把形参 `args` 和方法体内对它的引用一起改名为 `anything`，重新编译运行。预测两条命令的输出会不会变化。
+2. 再取一份副本，把整个入口换成 `void main() { System.out.println("无参入口"); }`，保留类名和包名。它是合法的普通方法，JDK 17、21、25 都能编译。用同一版本的 `java` 启动刚编译的类：JDK 17/21（不启用预览）找不到传统入口，JDK 25 会打印 `无参入口`。只有 JDK 25 时，只验证该版本，再对照上表解释差异。
+3. （拓展）运行 `javap -c -cp out com.javaroadmap.stage01.deepdives.jvmstart.MainAnatomyDemo`，查看编译后形成的字节码指令。
 
 ## 常见错误
 
 - 在 IntelliJ 里能跑、命令行跑不了：IDE 帮你拼了 `-cp` 和 FQCN，命令行必须自己写对。两者差异见 [环境搭建第四节](../../../../docs/环境搭建.md#四编译并运行一个课程程序)。
-- 以为 `main` 里的代码"自动执行"：任何代码都要么在 main 调用链上执行，要么属于类/对象定义本身。
+- 有 `main` 却提示找不到入口：先用 `java -version` 核对运行时，再检查方法名、返回类型和参数是否符合该版本的规则。
 - 修改代码后直接运行：跳过了重新编译，跑的还是旧 `.class`（[排查手册第 6 条](../../../../docs/跨平台问题排查.md)）。
 
 ## 独立练习

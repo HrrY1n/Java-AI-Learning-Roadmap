@@ -30,6 +30,13 @@ for (const path of assets) {
   assert((await stat(absolute)).size > 0, `资源为空: ${path}`);
 }
 const chunks = await readdir(resolve(dist, "assets"));
+const bodyAsset = chunks.find((path) => /^content-bodies-[\w-]+\.json$/.test(path));
+assert(bodyAsset, "构建产物缺少课程正文");
+assert.deepEqual(
+  JSON.parse(await readFile(resolve(dist, "assets", bodyAsset), "utf8")),
+  JSON.parse(await readFile(resolve(webRoot, "src/generated/content-bodies.json"), "utf8")),
+  "发布的正文与课程源不一致",
+);
 for (const name of ["MonacoEditor-", "editor.worker-"]) {
   assert(
     chunks.some((path) => path.startsWith(name) && path.endsWith(".js")),

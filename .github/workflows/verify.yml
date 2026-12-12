@@ -53,6 +53,12 @@ jobs:
       - name: Run Java course verification
         shell: bash
         run: bash scripts/verify_java.sh
+      - name: Check all topic examples on macOS
+        if: runner.os == 'macOS'
+        run: python3 -X utf8 scripts/verify_topic_java.py
+      - name: Check all topic examples on Windows
+        if: runner.os == 'Windows'
+        run: python -X utf8 scripts/verify_topic_java.py
       - name: Run Stage06 backend Maven tests
         shell: bash
         run: bash scripts/verify_stage06.sh

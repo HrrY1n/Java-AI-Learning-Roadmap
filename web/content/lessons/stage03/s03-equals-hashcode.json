@@ -16,11 +16,11 @@
     },
     {
       "label": "为什么需要",
-      "body": "不重写 equals 时比较的是引用（是不是同一个对象）。而 HashMap/HashSet 先比 hashCode 再比 equals：契约规定 equals 相等则 hashCode 必须相同。"
+      "body": "本例的 PointRaw 继承 Object.equals，按对象身份判断。HashMap 和 HashSet 根据散列值定位候选项，再判定键是否相等。若两对象按 equals 相等，hashCode 必须相同。"
     },
     {
       "label": "概念与心智模型",
-      "body": "equals 重写内容相等；hashCode 用 Objects.hash(字段) 生成。只重写 equals 不重写 hashCode，两个“相等”对象落进不同桶，集合仍找不到。"
+      "body": "Point 用同一组不可变字段实现 equals 和 hashCode。只按内容重写 equals、却沿用 Object.hashCode 时，内容相等的不同实例可能得到不同散列值，HashSet.contains 因而可能失败。相同散列值也可能出现在不相等的对象上。"
     },
     {
       "label": "预测运行",

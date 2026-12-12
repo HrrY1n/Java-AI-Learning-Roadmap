@@ -3,17 +3,17 @@
 
 
 def reference_hit(answer, references):
-    return any(ref in answer for ref in references)
+    return any(ref.strip() and ref.strip().casefold() in answer.casefold() for ref in references)
 
 
 def evaluate_sample(sample):
     hit = reference_hit(sample["answer"], sample["references"])
-    risk = "低" if hit else "需要复查"
+    risk = "需复核回答含义" if hit else "需核对引用"
     return {
         "question": sample["question"],
         "reference_hit": hit,
         "risk_level": risk,
-        "note": "引用命中" if hit else "可能存在错误引用或幻觉风险",
+        "note": "找到原文字串，请核对上下文" if hit else "没有找到可核对的原文字串",
     }
 
 

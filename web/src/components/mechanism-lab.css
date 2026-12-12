@@ -1,0 +1,59 @@
+.mechanism-lab {
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  min-width: 0;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  line-height: 1.6;
+}
+.mechanism-lab h2 { margin: 0; font-size: clamp(1.13rem, 2.5vw, 1.35rem); }
+.mechanism-lab h3 { margin: 0 0 .45rem; font-size: .9rem; }
+.mechanism-lab h3 small, .mech-description, .mech-count, .mechanism-lab small { color: var(--muted); }
+.mech-description { margin: .3rem 0 1rem; font-size: .92rem; }
+.mech-controls, .mech-actions, .mech-readout { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.mech-controls { margin-bottom: 1rem; }
+.mech-controls label { display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
+.mech-controls select, .mech-actions button {
+  min-height: 2.5rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: .35rem .7rem; color: var(--ink); background: var(--surface); font: inherit; cursor: pointer;
+}
+.mech-actions button:focus-visible, .mech-controls select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mech-actions { gap: .4rem; font-size: .86rem; }
+.mech-actions .mech-next { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.mech-actions button:disabled { color: var(--muted); background: var(--surface-soft); border-color: var(--line); cursor: default; }
+.mech-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+.mech-array, .mech-matrix, .mech-slots, .mech-timeline, .mech-segments, .mech-metrics { display: grid; gap: .35rem; }
+.mech-array { grid-template-columns: repeat(8,minmax(0,1fr)); }
+.mech-cell, .mech-matrix span, .mech-slots > div, .mech-timeline span, .mech-segments > div {
+  min-width: 0; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface-soft); text-align: center;
+}
+.mech-cell { display: grid; align-content: center; padding: .25rem 0; }
+.mech-cell strong { font: 600 1rem var(--mono); }
+.mech-cell span { min-height: 1rem; font-size: .68rem; }
+.mech-cell small, .mech-slots small, .mech-segments small { font-size: .72rem; }
+.mech-cell.mech-range { border-bottom: 2px solid var(--accent); }
+.mechanism-lab .mech-current { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.mech-cache-panels { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.mech-matrix, .mech-slots { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.mech-matrix span, .mech-timeline span { padding: .25rem 0; font-family: var(--mono); }
+.mech-slots > div, .mech-segments > div { display: grid; align-content: center; gap: .1rem; padding: .2rem; }
+.mech-slots strong, .mech-segments strong { font-size: .83rem; }
+.mech-readout { margin-top: .7rem; font-size: .9rem; }
+.mech-timeline { grid-template-columns: repeat(13,minmax(0,1fr)); gap: .2rem; }
+.mech-timeline .mech-filled { background: var(--accent-soft); color: var(--ink); }
+.mech-jobs { width: 100%; margin-top: .65rem; border-collapse: collapse; font-size: .85rem; text-align: center; }
+.mech-jobs caption { text-align: left; color: var(--muted); font-size: .8rem; }
+.mech-jobs :is(td, th) { padding: .18rem .35rem; border-bottom: 1px solid var(--line); }
+.mech-segments { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.mech-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); margin: .7rem 0; }
+.mech-metrics dt { color: var(--muted); font-size: .78rem; }
+.mech-metrics dd { margin: 0; font: 600 .95rem var(--mono); }
+.mech-note { margin: .75rem 0; padding: .5rem .7rem; border-left: 3px solid var(--accent); background: var(--surface-soft); font-size: .9rem; }
+@media (max-width: 600px) {
+  .mech-array { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .mech-cache-panels { grid-template-columns: 1fr; gap: .65rem; }
+  .mech-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mech-segments { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

@@ -1,7 +1,7 @@
 package com.javaroadmap.stage06.mybatis;
 
 /**
- * 学生行对象：与 students 表的列一一对应（id, student_no, name, score, email）。
+ * 学生行对象：与 lab_students 表的列一一对应（id, student_no, name, score, email）。
  * 与 StudentRepository 契约里的 Student 同形状——本模块是"存储层的另一种实现"，
  * 因此行对象保持同形状，接口层面（课 5 分层）可无缝替换。
  */

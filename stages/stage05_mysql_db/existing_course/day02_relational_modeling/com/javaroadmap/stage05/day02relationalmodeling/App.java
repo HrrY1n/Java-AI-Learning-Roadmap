@@ -9,7 +9,7 @@ import java.sql.Statement;
  * 知识点：关系模型（1:N / M:N 中间表）、外键约束与 INNER JOIN vs LEFT JOIN 对照。
  *
  * Observe：预测 INNER JOIN 与 LEFT JOIN 分别返回几行（小刚未选课会去哪？）；
- * 尝试向 lab_enrollments 插入不存在的 student_id=9999，观察外键 RESTRICT 拦截错误码 1452。
+ * 尝试向 lab_enrollments 插入不存在的 student_id=9999，观察插入孤儿记录时外键检查的错误码 1452。
  */
 public class App {
     public static void main(String[] args) throws SQLException {

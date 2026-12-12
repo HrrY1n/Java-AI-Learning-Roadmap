@@ -35,6 +35,10 @@ public class Student {
         this.email = (email == null || email.trim().isEmpty()) ? "-" : email.trim();
     }
 
+    Student(Student source) {
+        this(source.id, source.studentNo, source.name, source.score, source.email);
+    }
+
     public int getId() {
         return id;
     }

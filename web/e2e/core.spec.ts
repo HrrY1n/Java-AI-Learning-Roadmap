@@ -785,18 +785,18 @@ test("损坏的已有本地快照不会被初访自动清空", async ({ page }) 
   expect(snapshot).toEqual({ schemaVersion: 999, marker: "keep-original" });
 });
 
-test("同时打开两页时拒绝静默覆盖另一页的保存", async ({ page, context }) => {
+test("只读首页不抢占版本，两页实际编辑则保护先保存的草稿", async ({ page, context }) => {
   await open(page, "#/lab/scores");
-  await saved(page);
-  const second = await context.newPage();
-  await open(second, "#/lab/scores");
-  await saved(second);
-  // 第二页初次保存会更新 revision；重新读取后，两页从同一快照开始。
-  await page.reload();
   const editor = await lightEditor(page);
   const starter = await editor.inputValue();
+  await editor.fill(`${starter}\n// 两页共享的起点。\n`);
+  await saved(page);
+  const second = await context.newPage();
+  await open(second);
+  await saved(second);
   await editor.fill(`${starter}\n// 第一页已经保存。\n`);
   await saved(page);
+  await second.getByRole("link", { name: "编程实验室", exact: true }).first().click();
   const secondEditor = await lightEditor(second);
   const secondDraft = `${await secondEditor.inputValue()}\n// 第二页先导出再合并。\n`;
   await secondEditor.fill(secondDraft);

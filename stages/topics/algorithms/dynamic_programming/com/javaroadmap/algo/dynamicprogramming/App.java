@@ -10,6 +10,8 @@ public class App {
 
     // 爬楼梯：f(n) = f(n-1) + f(n-2)，自底向上填表
     static int climbStairs(int n) {
+        if (n < 0 || n > 45) throw new IllegalArgumentException("int 版本要求 0 至 45 级");
+        if (n == 0) return 1; // 不迈步也是一种走法
         if (n <= 2) return n;
         int[] dp = new int[n + 1];
         dp[1] = 1;
@@ -22,12 +24,18 @@ public class App {
 
     // 零钱兑换：凑出 amount 的最少硬币数，凑不出返回 -1
     static int coinChange(int[] coins, int amount) {
+        if (amount < 0 || amount == Integer.MAX_VALUE) throw new IllegalArgumentException("金额超出数组范围");
+        for (int coin : coins) {
+            if (coin <= 0) throw new IllegalArgumentException("硬币面额必须为正");
+        }
         int[] dp = new int[amount + 1];
         Arrays.fill(dp, amount + 1); // 初值表示“尚不可达”
         dp[0] = 0;
         for (int coin : coins) {
             for (int i = coin; i <= amount; i++) {
-                dp[i] = Math.min(dp[i], dp[i - coin] + 1);
+                if (dp[i - coin] != amount + 1) {
+                    dp[i] = Math.min(dp[i], dp[i - coin] + 1);
+                }
             }
         }
         return dp[amount] > amount ? -1 : dp[amount];

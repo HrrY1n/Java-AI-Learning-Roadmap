@@ -3,21 +3,16 @@ package com.javaroadmap.stage04.day02visibilityvolatile;
 /**
  * 知识点：可见性与 volatile——一个线程的写入，另一个线程能看到吗。
  *
- * 场景：工作线程循环等待 main 把 flag 置 true。如果写入"看不见"，
- * 循环就永远停不下来。s03-concurrency-basics 的路标在这里兑现。
+ * 场景：工作线程循环读取 running，main 将它改为 false 以请求停止。
+ * 对同一 volatile 字段的写入与后续读取建立 happens-before 关系。
+ * 单次读、写各自是原子的；count++ 却需要分别读、加、写，所以可能丢更新。
  *
- * 心智模型：线程可能把变量缓存在自己的工作内存（寄存器/缓存），写入不保证
- * 立刻对其他线程可见。volatile = "写立即生效到主存、读不走过期缓存"；
- * Java 内存模型用 happens-before 规则定义"哪些写保证被看见"。
- * 边界（必须记住）：volatile 只保证可见性与有序性，**不保证原子性**——
- * count++ 依然是"读-改-写"三步，多线程累加照样丢更新。
- *
- * Observe：先预测 watcher 会不会退出、count 最终是多少，再运行。
- * Modify：① 去掉 running 的 volatile 观察是否因 JIT 循环提升死循环；
- * ② 在 while 循环内临时加入 System.out.println(spins)，体验同步自带锁如何“碰巧”刷新可见性。
+ * Observe：预测 watcher 会不会退出，以及每次运行的 count 是否相同。
+ * Modify：在副本中去掉 running 的 volatile 再比较；若一直等待，用 Ctrl+C 结束。
+ *         加日志也可能改变时序，不能保证普通字段的跨线程可见性。
  */
 public class App {
-    // volatile 保证 main 的写入对工作线程立即可见；去掉试试上面的 Modify 实验。
+    // 工作线程通过读同一 volatile 字段接收停止信号。
     private static volatile boolean running = true;
     private static volatile int count = 0;
 

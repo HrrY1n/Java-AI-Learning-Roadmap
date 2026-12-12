@@ -33,7 +33,12 @@
 1. 准备测试库：建议使用隔离的本地 Docker MySQL 8.0 容器（例如端口 `3307`，库 `javaroadmap_lab_test`），**不要动本机已有业务库**。资源提示：MySQL 容器常驻约占 400–600 MB 内存，8 GB 内存设备跑 Docker Desktop + IDE 会比较吃紧——不用容器时可以先只做纯 `javac` 编译与 String 模拟（`stage05-compile` 测试不依赖数据库），把容器实验集中安排，用完 `docker stop` 释放。
 2. 准备驱动：从 Maven Central 获取官方 `mysql-connector-j-8.4.0.jar` 放在本地（通过 `JRL_MYSQL_JAR` 指定，不要提交到 Git）。
 3. 配置凭据：复制 [db.local.properties.example](db.local.properties.example) 为 `db.local.properties`（已忽略），或设置环境变量 `JRL_MYSQL_URL`、`JRL_MYSQL_USER`、`JRL_MYSQL_PASSWORD`。
-4. 一键可重复验证（编译全部 5 课 + 演进项目并连库实测）：
+4. 从仓库根目录运行验证脚本。脚本先用同一套配置检查 JDBC 登录，成功后才开始五课和演进项目的建表、写入与查询实验。
    - macOS / Linux / Git Bash：`bash stages/stage05_mysql_db/scripts/verify_mysql.sh`
    - Windows PowerShell：`powershell -ExecutionPolicy Bypass -File stages\stage05_mysql_db\scripts\verify_mysql.ps1`
    - 清理演示表：`mysql ... javaroadmap_lab_test < stages/stage05_mysql_db/sql/00_cleanup.sql`
+
+
+## 与 Stage 06 的表结构对应关系
+
+约束实验使用 `lab_students` 和数据库生成的 id；学生系统演进项目使用 `evo_students` 和调用方指定的 id。Stage 06 的独立 MyBatis 模块采用前一种结构。它的[可选真库测试](../../docs/overhaul-v2.5/07_DATABASE_INTEGRATION.md)在单独连接的临时表上运行，可以使用一个空测试库。

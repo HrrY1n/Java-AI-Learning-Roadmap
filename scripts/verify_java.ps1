@@ -19,14 +19,18 @@ Write-Host "OS: $([System.Environment]::OSVersion.VersionString)"
 & java -version 2>&1 | Select-Object -First 1
 Write-Host ""
 
-function Remove-CleanupPaths([string]$SrcRoot, [string]$List) {
-    if ($List -eq '-') { return }
-    foreach ($p in ($List -split ';')) {
-        if ($p) {
-            $full = Join-Path $SrcRoot $p
-            if (Test-Path -LiteralPath $full) {
-                Remove-Item -LiteralPath $full -Recurse -Force
-            }
+# 输出复制后的 .java 路径。只在临时目录创建文件，跳过符号链接和课程根下的生成物。
+function Copy-JavaSources([string]$Original, [string]$Destination, [bool]$AtRoot) {
+    foreach ($entry in Get-ChildItem -LiteralPath $Original -ErrorAction Stop) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        $copy = Join-Path $Destination $entry.Name
+        if ($entry.PSIsContainer) {
+            if ($AtRoot -and $entry.Name -in @('out', 'data', 'target')) { continue }
+            Copy-JavaSources $entry.FullName $copy $false
+        } elseif ($entry.Extension -ceq '.java') {
+            [IO.Directory]::CreateDirectory($Destination) | Out-Null
+            [IO.File]::Copy($entry.FullName, $copy)
+            $copy
         }
     }
 }
@@ -39,15 +43,16 @@ $JavacExe = Get-JavaTool 'javac'
 $JavaExe = Get-JavaTool 'java'
 $Total = 0; $Passed = 0; $Failed = 0
 $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("java-verify-" + [System.Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Path $WorkDir | Out-Null
+New-Item -ItemType Directory -Path $WorkDir -ErrorAction Stop | Out-Null
 
+try {
 $Lines = [System.IO.File]::ReadAllLines($Manifest)
 foreach ($line in $Lines) {
     if (-not $line -or $line.StartsWith('#')) { continue }
 
     $cols = $line -split "`t"
     if ($cols.Count -lt 5) { continue }
-    $root = $cols[0]; $fqcn = $cols[1]; $StdinFix = $cols[2]; $Cleanup = $cols[3]
+    $root = $cols[0]; $fqcn = $cols[1]; $StdinFix = $cols[2]
     $Expects = @($cols[4..($cols.Count - 1)])
 
     $Total++
@@ -60,12 +65,16 @@ foreach ($line in $Lines) {
         continue
     }
 
-    # 运行前清理：避免上次遗留的数据文件影响本次结果
-    Remove-CleanupPaths $SrcRoot $Cleanup
-
-    # 编译源码根下全部 .java（与文档命令一致：-encoding UTF-8 -d out）
-    $Sources = @(Get-ChildItem -LiteralPath $SrcRoot -Recurse -Filter *.java | ForEach-Object { $_.FullName })
-    $OutDir = Join-Path $SrcRoot 'out'
+    $LessonDir = Join-Path $WorkDir "lesson-$Total"
+    try {
+        $Sources = @(Copy-JavaSources $SrcRoot $LessonDir $true)
+        if ($Sources.Count -eq 0) { throw "找不到 Java 源文件" }
+    } catch {
+        Write-Host "FAIL $label —— 无法准备临时源码：$_"
+        $Failed++
+        continue
+    }
+    $OutDir = Join-Path $LessonDir 'out'
     & $JavacExe -encoding UTF-8 -d $OutDir @Sources 2>&1 | Out-File -FilePath (Join-Path $WorkDir 'javac_err.txt') -Encoding UTF8
     if ($LASTEXITCODE -ne 0) {
         Write-Host "FAIL $label —— 编译失败："
@@ -74,11 +83,11 @@ foreach ($line in $Lines) {
         continue
     }
 
-    # 运行：工作目录 = 源码根；交互程序从 fixture 提供输入；30 秒超时防菜单死等
+    # 运行：工作目录 = 本项临时源码根；交互程序从 fixture 提供输入；30 秒超时防菜单死等
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $JavaExe
     $psi.Arguments = "-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dfile.encoding=UTF-8 -cp out $fqcn"
-    $psi.WorkingDirectory = $SrcRoot
+    $psi.WorkingDirectory = $LessonDir
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -115,8 +124,6 @@ foreach ($line in $Lines) {
     $stdout = if ($outTask.IsCompleted) { $outTask.GetAwaiter().GetResult() } else { "" }
     $stderrText = if ($errTask.IsCompleted) { $errTask.GetAwaiter().GetResult() } else { "" }
 
-    Remove-CleanupPaths $SrcRoot $Cleanup
-
     if ($timedOut) {
         Write-Host "FAIL $label —— 运行超时（${TimeoutSeconds}s），可能存在死循环或菜单等待"
         $Failed++
@@ -146,7 +153,13 @@ foreach ($line in $Lines) {
     }
 }
 
-Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+} finally {
+    Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 Write-Host ""
+if ($Total -eq 0) {
+    Write-Host "错误：清单中没有可运行的课程。"
+    exit 2
+}
 Write-Host "== 结果：$Passed 通过 / $Failed 失败 / 共 $Total 项 =="
 if ($Failed -gt 0) { exit 1 } else { exit 0 }

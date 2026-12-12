@@ -31,7 +31,7 @@
     },
     {
       "label": "项目迁移",
-      "body": "Spring 默认单例 Bean 与静态工具类（Math/Collections）是类级共享模型；多层分包（controller/service/repository）靠 public 与包私有收敛内部辅助类；GC 时机不可控决定了连接与文件必须用 try-with-resources 显式关闭。"
+      "body": "static 字段属于类。到 Spring 阶段再比较 singleton 作用域：同一容器为一个单例 Bean 定义复用一个实例，不同容器可以各自持有实例。文件、连接等外部资源则按谁创建、谁负责关闭来管理。"
     }
   ],
   "bodyPath": "stages/stage02_java_oop/existing_course/day07_static_visibility/README.md",

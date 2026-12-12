@@ -5,7 +5,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /**
  * 深化课 04：UTF-8 与文件 IO——"字符"如何变成磁盘上的"字节"。
@@ -23,9 +22,18 @@ public class Utf8IoDemo {
     public static void main(String[] args) throws IOException {
         System.out.println("1) 默认字符集：" + Charset.defaultCharset());
 
-        Path path = Paths.get("utf8_demo.txt");          // 相对路径：相对"进程启动目录"，不是源码目录！
+        // 在进程工作目录创建独占临时文件，多次运行以及已有同名笔记都不会互相覆盖。
+        Path path = Files.createTempFile(Path.of("."), "utf8_demo_", ".txt");
+        try {
+            showEncodings(path);
+        } finally {
+            Files.deleteIfExists(path);
+        }
+        System.out.println("6) 演示文件已删除");
+    }
 
-        // 写入：明确用 UTF-8 编码。中文"Java"与"小红"在 UTF-8 下分别占 4 与 6 个字节。
+    private static void showEncodings(Path path) throws IOException {
+        // 小、红各占 3 个 UTF-8 字节，逗号和两个数字各占 1 字节。
         Files.write(path, "小红,95".getBytes(StandardCharsets.UTF_8));
 
         byte[] raw = Files.readAllBytes(path);
@@ -35,16 +43,13 @@ public class Utf8IoDemo {
         String text = new String(raw, StandardCharsets.UTF_8);
         System.out.println("3) UTF-8 读回：" + text);
 
-        // 用错误的表读回：不报错，但内容已损坏——乱码是"翻译错误"，不是"数据错误"。
-        String wrong = new String(raw, java.nio.charset.Charset.forName("GBK"));
+        // new String 遇到无效序列时会替换字符；错误解码不会改变 raw 或磁盘文件。
+        String wrong = new String(raw, Charset.forName("GBK"));
         System.out.println("4) 用 GBK 读同一份字节：" + wrong);
 
         // 逐行读的规范写法：显式字符集 + try-with-resources 自动关闭。
         try (java.io.BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             System.out.println("5) 按行读第一行：" + reader.readLine());
         }   // reader 在这里自动 close，即使中途抛异常也关闭——手工 close 可能被异常跳过
-
-        Files.delete(path);                              // 测试数据清理，避免仓库残留
-        System.out.println("6) 演示文件已删除");
     }
 }

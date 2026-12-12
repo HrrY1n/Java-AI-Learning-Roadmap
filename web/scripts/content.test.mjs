@@ -6,10 +6,34 @@ import { fileURLToPath } from "node:url";
 import { generateCatalog, sections } from "./generate-content.mjs";
 
 const catalog = await generateCatalog({ write: false });
+
+test("每道预测题只关联同阶段的答案文档，题干不重复渲染变体源码", () => {
+  const sources = new Set(catalog.references.map((ref) => ref.sourcePath));
+  for (const item of catalog.predictions) {
+    assert.equal(item.answerPath, path.posix.join(path.posix.dirname(item.sourcePath), "answers.md"));
+    assert(sources.has(item.answerPath));
+    assert.doesNotMatch(item.prompt, /```java/);
+  }
+  assert.match(catalog.predictions.find((item) => item.id === "A3").modifiedCode, /i <= 3/);
+});
+
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
+
+test("后端课按模块展示对应的测试或配置原文", async () => {
+  const backend = catalog.lessons.filter((lesson) => lesson.stageId === "06");
+  assert.equal(backend.length, 7);
+  for (const lesson of backend) {
+    const root = lesson.codePath.split("/src/main/java/")[0];
+    assert.ok(lesson.moduleFiles.length);
+    for (const { path: file, code } of lesson.moduleFiles) {
+      assert.ok(file.startsWith(root + "/"));
+      assert.equal(code, (await readFile(path.join(repoRoot, file), "utf8")).replace(/\r\n/g, "\n"));
+    }
+  }
+});
 
 test("catalog mirrors the actual Stage 01 learning assets", () => {
   // 断言收窄到 Stage 01 作用域（V1.3 起 Stage 02 也有已发布课程）

@@ -6,8 +6,8 @@ package com.javaroadmap.algo.queue;
  *
  * 核心原理：
  * 1. 队尾入队（Push/Enqueue），队首出队（Pop/Dequeue）。
- * 2. 普通数组出队需要 O(n) 搬移；使用「双指针 + 取模运算」实现环形队列（Circular Array Queue），
- *    使得入队和出队均为 O(1) 均摊常数复杂度。
+ * 2. 若每次出队都把剩余元素移到数组开头，则需 O(n) 搬移；使用「双指针 + 取模运算」实现环形队列（Circular Array Queue），
+ *    在本例固定容量的数组上，入队、出队各用常数次操作。
  *
  * 判空判满方案说明：环形队列有两种主流判满方案。
  * 本实现采用「size 计数法」——额外维护 size 字段，容量全部可用（capacity 个槽位可存 capacity 个元素），
@@ -35,7 +35,7 @@ public class App {
             if (size == capacity) {
                 throw new IllegalStateException("队列已满");
             }
-            int rear = (front + size) % capacity;
+            int rear = (int) (((long) front + size) % capacity); // 先扩大再相加，防止下标溢出
             data[rear] = val;
             size++;
         }

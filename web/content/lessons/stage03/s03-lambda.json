@@ -4,7 +4,7 @@
   "moduleId": "lambda-stream",
   "kind": "foundation",
   "title": "Lambda：把“一段行为”当作参数传递",
-  "summary": "匿名类的轻量写法，让“策略”的表达从三行变一行。",
+  "summary": "用 lambda 为函数式接口提供具体行为，观察参数、返回值和局部变量捕获。",
   "contentState": "published",
   "relatedLessonIds": [
     "s02-polymorphism-basics",
@@ -25,11 +25,11 @@
     },
     {
       "label": "概念与心智模型",
-      "body": "(a, b) -> a + b 对应一个只有 add 方法的接口。类型由目标接口推断，所以写起来极短。lambda 捕获的局部变量必须是 final 或\"有效 final\"（捕获后再改就是编译错）——它抓住的是变量本身而不是拷贝。"
+      "body": "Calculator 接口的抽象方法接收两个 int 并返回 int，因此编译器能推断 (a, b) -> a + b 的类型。第二个 lambda 使用局部变量 base 捕获时的值。被捕获的局部变量必须是 final 或有效 final；若捕获的是对象引用，引用指向的对象仍可能被修改。"
     },
     {
       "label": "预测运行",
-      "body": "预测使用 lambda 的计算结果；再预测把它换成 (a, b) -> a * b 后的输出。"
+      "body": "先分别预测 calculator.add(10, 20) 与 withBase.add(10, 20) 的输出。只改第一个 lambda 的运算符，比较两行输出中哪一行会变化。"
     },
     {
       "label": "修改一个条件",
@@ -37,11 +37,11 @@
     },
     {
       "label": "独立练习",
-      "body": "独立练习：用 lambda 给线程池提交一个打印 1~5 的任务（Runnable）。线程池 API 本身是 Stage 04 的内容——现在可以先照示例模仿写法、体会“把一段行为当参数传进去”的形状，机制到 `s04-thread-pool` 展开。"
+      "body": "在自己的类中创建两个不同的 Calculator 实例，让相同的一对参数产生不同结果。再让其中一个使用局部折扣值，尝试对这个局部变量重新赋值，观察编译器提示。"
     },
     {
       "label": "项目迁移",
-      "body": "Comparator 排序规则、事件回调、Stream 的每个算子，都是 lambda。"
+      "body": "排序时可以用 lambda 提供 Comparator，调用 Stream.filter 时也可以用 lambda 提供 Predicate；同一接口也允许用具名类或方法引用提供行为。"
     }
   ],
   "codeDirectory": "stages/stage03_java_core/existing_course/examples/legacy_fundamentals/lambda_stream/day01_lambda"

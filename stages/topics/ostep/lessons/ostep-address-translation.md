@@ -1,7 +1,7 @@
 # 地址转换：基址/界限、分段与保护
 
 ## 1. Scenario：从一个具体问题出发
-两个程序都从“相同地址”开始，却没有互相覆盖。
+两个进程可以使用同一个虚拟地址，分别访问自己地址空间中的数据。
 
 ## 2. Why：为什么这个问题值得系统理解
 地址转换提供隔离、保护和灵活分配；Java 引用位于 JVM 层之上。
@@ -14,18 +14,18 @@
 
 ## 5. Minimal Code：最小示例
 ```java
-// 教学模拟：virtual = segmentBase + offset
+// 教学模拟：limit 表示段长；physical = base + offset，base 和 offset 使用非负数
 static long translate(long base, long limit, long offset) {
-    if (offset < 0 || offset >= limit) throw new IndexOutOfBoundsException();
-    return base + offset;
+    if (base < 0 || offset < 0 || offset >= limit) throw new IndexOutOfBoundsException();
+    return Math.addExact(base, offset);
 }
 ```
 
 ## 6. Observe：先预测，再运行
-先预测偏移 0、limit-1、limit 的结果，再运行模拟器核对。
+在 JShell 定义上面的 translate。令 base=4096、limit=128，分别调用 translate(4096, 128, 0)、translate(4096, 128, 127) 和 translate(4096, 128, 128)，先预测数值或异常，再逐条核对。
 
 ## 7. Modify：只改一个有意义的条件
-把 `limit` 改小或把 `offset` 改成负数，观察保护逻辑。
+保持 limit 和偏移不变，仅改变 base，观察相同虚拟偏移怎样映射到不同的物理位置。另试 translate(Long.MAX_VALUE, 2, 1)，区分不合法的段内偏移与教学模型的整数加法溢出。
 
 ## 8. Exercise：独立完成
 实现一个只用于教学的一维地址翻译模拟器，并用注释说明它不代表真实页表。

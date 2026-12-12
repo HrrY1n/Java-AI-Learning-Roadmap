@@ -11,10 +11,15 @@ public final class App {
 
     public static void main(String[] args) throws Exception {
         System.out.println("=== 进程 API：创建、等待与退出 ===");
-        Process process = new ProcessBuilder("java", "--version")
+        String launcher = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+            System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+        Process process = new ProcessBuilder(launcher, "--version")
             .redirectErrorStream(true)
             .start();
-        String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        String output;
+        try (var input = process.getInputStream()) {
+            output = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
         int exit = process.waitFor();
         System.out.println("退出码：" + exit);
         System.out.println(output.strip());

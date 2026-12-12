@@ -1,41 +1,38 @@
 # UDP 与 TCP：数据报、字节流和套接字
 
 ## 1. Scenario：从一个具体问题出发
-日志上报用 UDP，支付请求用 TCP；为什么不能互换？
+一条遥测消息放在一个 UDP 数据报里。另一个系统用 TCP 连续发送两条文本记录。接收方分别怎样知道一条消息到哪里结束？
 
 ## 2. Why：为什么这个问题值得系统理解
-UDP 简单低延迟但不保证送达；TCP 提供可靠字节流，但需要连接与重传成本。
+传输协议提供的边界决定应用如何解码。一次 send 成功不代表远端业务已经处理，一次 read 返回的内容也未必正好是一条业务消息。
 
 ## 3. Concept：核心概念
-UDP 有目的端口和数据报，应用负责可靠性。TCP 建立连接、确认、重传并按序交付。Java `DatagramSocket` 与 `Socket` 分别对应。
+UDP 保留数据报边界。Java 的 `DatagramSocket.receive` 最多把一个数据报的内容复制到接收用 `DatagramPacket` 指定的长度；其余字节会被截掉，下一次 `receive` 读不到这部分。这里的长度与操作系统保存待收数据报的套接字缓冲区大小是两件事。它不提供有序、必达和去重保证。TCP 建立连接后按序提供字节流，传输层不会记住应用每次 write 的边界。应用要用长度、分隔符或连接结束来划分消息。
 
 ## 4. Mental Model：把机制装进一张图
-UDP 是“寄信”，TCP 是“长对话”。
+UDP 的收件单位是一个数据报。TCP 的读取单位是当前可用的一段字节。这里用 UTF-8 解码，再把换行当作记录分隔符，最后由发送端关闭输出方向，让读者能看见 EOF。
 
 ## 5. Minimal Code：最小示例
+本课在同一进程内建立回环连接。下面是配套 `tcpStream` 方法中的发送片段；`client` 已连接，`out` 是它的输出流，`UTF_8` 来自源码的静态导入。观察两次写入如何组合成两行。两行与两次写入的切分位置不同。
+
 ```java
-// UDP：发送到接收方实际绑定的端口；send 之后没有会话、没有确认
-try (DatagramSocket receiver = new DatagramSocket(0);
-     DatagramSocket sender = new DatagramSocket()) {
-    receiver.setSoTimeout(2000); // 数据报可能丢失，靠超时兜底
-    sender.send(new DatagramPacket(payload, payload.length,
-        InetAddress.getByName("127.0.0.1"), receiver.getLocalPort()));
-    receiver.receive(new DatagramPacket(buffer, buffer.length));
-}
-// TCP 对照：ServerSocket.accept 建立连接后按字节流读写
+out.write("tcp-".getBytes(UTF_8));
+out.write("ping\nsecond\n".getBytes(UTF_8));
+out.flush();
+client.shutdownOutput();
 ```
 
 ## 6. Observe：先预测，再运行
-先预测两个协议的差异会在输出里如何体现，再运行示例核对：UDP 段展示“发送即结束、收到才打印”，TCP 段展示“先 accept、再按字节流读到一行”。回环上 UDP 通常可达，但那不是协议保证——真实网络里它可能永远收不到。
+先预测 readLine 的第一行，再运行。UDP 接收到 8 字节的 udp-ping。TCP 输出 tcp-ping 和 second。第一行横跨两次写入，第二次写入同时贡献了两行内容。回环上成功一次不能说明 UDP 永不丢包。
 
 ## 7. Modify：只改一个有意义的条件
-把 TCP 客户端发送内容改成多行，观察服务端如何需要协议分隔符。
+把 UDP 缓冲区从 64 改到 4，检查长度与字符串。恢复后只删去 TCP 报文里的第一个换行，保留末尾的换行和 shutdownOutput。预测行数再跑。如果对端既不发换行也不结束输出，readLine 可能一直等待，示例设置了有限读取超时。
 
 ## 8. Exercise：独立完成
-分别实现本机 UDP 发送器和 TCP echo；说明各自适合的业务和必须补上的可靠性策略。
+实现一组本地回显测试，包含中文、空行和超过四字节的消息。说明是按字节数还是字符数截取，如何处理截断和空行。请在副本中完成。
 
 ## 9. Real Usage：联系 Java 与工程实践
-遥测、游戏和 DNS 常用 UDP；支付、文件传输和管理接口常用 TCP/TLS。
+实时数据可以按业务需求允许旧样本丢失。必须可靠到达时还要明确应用确认、重试边界和重复请求的处理。仅从“游戏”或“支付”等业务名称无法推导唯一传输协议。
 
 ## 来源与出处
 《计算机网络：自顶向下方法（原书第 8 版中文版）》第 2.7 节与第 3.1-3.3 节（印刷页 102-129，PDF 第 121-150 页）。

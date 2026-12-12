@@ -1,68 +1,96 @@
 package com.javaroadmap.network.net_http_status;
 
-/**
- * 教学示例：HTTP 状态码实验：200、404 与连接失败
- * 来源：计算机网络（原书第 8 版中文版）第 2 章 2.2 节
- * 用 JDK 自带的 HttpServer 在本机启动真实 HTTP 服务：
- * /health 返回 200，/missing 返回 404；服务停止后再请求 /health，
- * 得到的是连接被拒（ConnectException）——这是传输层失败，不是 HTTP 状态码。
- * 三种结果必须分开处理，这是排查服务异常的基本功。
- */
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+
+/** 只在回环地址验证 HTTP 响应与连接异常。配合第 2 章的缓存和条件请求。 */
 public final class App {
-    private App() {
-    }
+    private static final String ETAG = "\"health-v1\"";
 
-    public static void main(String[] args) throws Exception {
-        System.out.println("=== HTTP 状态码实验：200、404 与连接失败 ===");
-        java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-        // HttpServer 绑定临时端口；/health 正常返回，/missing 返回 404
-        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
-            new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/health", exchange -> {
-            byte[] body = "ok".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        server.createContext("/missing", exchange -> {
-            byte[] body = "not found".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(404, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
+    private App() {}
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        HttpClient client = HttpClient.newBuilder()
+                .proxy(ProxySelector.of(null))
+                .connectTimeout(Duration.ofSeconds(2)).build();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        // HttpServer 的上下文按最长前缀匹配。用统一入口再检查完整路径。
+        server.createContext("/", App::route);
         server.start();
-        int port = server.getAddress().getPort();
+        URI base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
         try {
-            java.net.http.HttpResponse<String> healthy = client.send(
-                request("http://127.0.0.1:" + port + "/health"),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
-            System.out.println("请求 /health  -> HTTP " + healthy.statusCode() + "（服务正常）");
-
-            java.net.http.HttpResponse<String> missing = client.send(
-                request("http://127.0.0.1:" + port + "/missing"),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
-            System.out.println("请求 /missing -> HTTP " + missing.statusCode() + "（服务在线，但资源不存在）");
+            var first = send(client, base, "/health", "GET", null);
+            String tag = first.headers().firstValue("ETag").orElseThrow();
+            send(client, base, "/missing", "GET", null);
+            send(client, base, "/health2", "GET", null);
+            send(client, base, "/health", "HEAD", null);
+            send(client, base, "/health", "GET", tag);
         } finally {
             server.stop(0);
         }
 
-        // 服务已停止：TCP 三次握手都无法完成，于是抛出连接异常——连 HTTP 状态码都没有。
         try {
-            client.send(request("http://127.0.0.1:" + port + "/health"),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
-            System.out.println("服务停止后请求 /health -> 意外成功（不应发生）");
-        } catch (java.net.ConnectException e) {
-            System.out.println("服务停止后请求 /health -> ConnectException（连接失败，不是 404）");
+            send(client, base, "/health", "GET", null);
+            throw new IllegalStateException("端口可能被其他进程复用，请重新运行");
+        } catch (ConnectException expected) {
+            System.out.println("服务停止后 -> ConnectException（未收到 HTTP 响应）");
         }
-        System.out.println("提示：200/404 是应用层语义；ConnectException 是传输层失败。重试与告警策略应区分对待。");
-        System.out.println("示例结束。请在本地独立完成练习，不要把演示输出当作生产验证。");
     }
 
-    private static java.net.http.HttpRequest request(String url) {
-        return java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
-            .timeout(java.time.Duration.ofSeconds(2))
-            .GET()
-            .build();
+    private static void route(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            if (!"/health".equals(exchange.getRequestURI().getPath())) {
+                respond(exchange, 404, "not found");
+                return;
+            }
+            String method = exchange.getRequestMethod();
+            if (!method.equals("GET") && !method.equals("HEAD")) {
+                exchange.getResponseHeaders().set("Allow", "GET, HEAD");
+                respond(exchange, 405, "method not allowed");
+                return;
+            }
+            exchange.getResponseHeaders().set("ETag", ETAG);
+            // 只演示客户端原样回传一个标签，不实现列表、弱标签等完整语法。
+            if (ETAG.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+                exchange.sendResponseHeaders(304, -1);
+                return;
+            }
+            respond(exchange, 200, "ok");
+        }
+    }
+
+    private static void respond(HttpExchange exchange, int status, String text) throws IOException {
+        byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        if ("HEAD".equals(exchange.getRequestMethod())) {
+            exchange.getResponseHeaders().set("Content-Length", Integer.toString(body.length));
+            exchange.sendResponseHeaders(status, -1);
+        } else {
+            exchange.sendResponseHeaders(status, body.length);
+            exchange.getResponseBody().write(body);
+        }
+    }
+
+    private static HttpResponse<String> send(HttpClient client, URI base, String path,
+                                             String method, String tag)
+            throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(base.resolve(path))
+                .timeout(Duration.ofSeconds(3))
+                .method(method, HttpRequest.BodyPublishers.noBody());
+        if (tag != null) request.header("If-None-Match", tag);
+        var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        System.out.println(method + " " + path + (tag == null ? "" : " 带标签")
+                + " -> HTTP " + response.statusCode() + " | 正文=" + response.body());
+        return response;
     }
 }

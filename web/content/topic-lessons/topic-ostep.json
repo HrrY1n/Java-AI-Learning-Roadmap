@@ -10,7 +10,7 @@
         {
           "id": "ostep-os-virtualization",
           "title": "操作系统如何虚拟化 CPU 与内存",
-          "summary": "从进程、系统调用和受限直接执行理解 OS 的基本服务。",
+          "summary": "区分系统调用切换权限和调度器切换线程，比较缓存命中与等待 I/O 两条执行时间线。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -28,7 +28,7 @@
         {
           "id": "ostep-process-api",
           "title": "进程 API：创建、等待与退出",
-          "summary": "用 Java 对照 fork/exec/wait 的职责划分。",
+          "summary": "区分 POSIX 创建、替换程序和等待退出的职责，用当前 JDK 子进程观察输出、退出码与启动异常。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -49,7 +49,7 @@
         {
           "id": "ostep-cpu-scheduling",
           "title": "CPU 调度：FIFO、SJF、RR 与多级反馈",
-          "summary": "用模拟器比较周转时间和响应时间。",
+          "summary": "在作业同时到达的单 CPU 模型中手算并运行 FIFO、SJF 和 RR，比较响应时间与周转时间。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -78,7 +78,7 @@
         {
           "id": "ostep-address-space-api",
           "title": "地址空间与内存 API：从 malloc/free 到 Java 堆",
-          "summary": "理解栈、堆、泄漏和 JVM 内存指标之间的关系。",
+          "summary": "用有界数组分配比较缓存条目、已提交堆与空闲堆，解释解除对象引用后 RSS 仍可能不变。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -96,7 +96,7 @@
         {
           "id": "ostep-address-translation",
           "title": "地址转换：基址/界限、分段与保护",
-          "summary": "理解逻辑地址如何被 OS 与硬件映射到物理内存。",
+          "summary": "用基址和段长推算合法偏移的物理地址，验证最后一个字节、越界和整数加法溢出的处理。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -114,7 +114,7 @@
         {
           "id": "ostep-paging-tlb",
           "title": "分页、页表与 TLB",
-          "summary": "解释虚拟页号、页内偏移和 TLB 命中的作用。",
+          "summary": "拆分虚拟页号与页内偏移，替换为物理帧号后重组地址，并区分 TLB 未命中与缺页。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -132,7 +132,7 @@
         {
           "id": "ostep-swap-replacement",
           "title": "交换空间、缺页与替换策略",
-          "summary": "从 FIFO、LRU 和脏页理解内存压力下的行为。",
+          "summary": "对同一串页访问手算 FIFO 和 LRU 的命中与淘汰，再借助脏页标记判断是否需要写回。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -158,7 +158,7 @@
         {
           "id": "ostep-threads-races",
           "title": "线程、共享数据与竞态",
-          "summary": "复现不可控调度导致的丢失更新。",
+          "summary": "用线程完成时的计数观察丢失更新，区分 join 的可见性和复合自增的原子性。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -179,7 +179,7 @@
         {
           "id": "ostep-locks-atomics",
           "title": "锁、自旋与原子操作",
-          "summary": "理解互斥的实现前提、自旋代价和 Java 锁。",
+          "summary": "用 CAS 自旋锁保护共享计数，观察失败重试，区分互斥、取号公平与阻塞等待的成本。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -200,7 +200,7 @@
         {
           "id": "ostep-condition-semaphores",
           "title": "条件变量、生产者消费者与信号量",
-          "summary": "掌握等待/通知、有界缓冲和资源计数。",
+          "summary": "在有界队列中观察第三次入队何时可以成功，区分条件唤醒后的重新检查与信号量许可。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -221,7 +221,7 @@
         {
           "id": "ostep-concurrency-bugs",
           "title": "并发缺陷、死锁与事件循环",
-          "summary": "从竞态、死锁四条件到事件驱动模型。",
+          "summary": "为双锁转账画等待环，比较统一锁顺序与超时回退，再说明阻塞调用对单线程事件循环的影响。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -241,13 +241,13 @@
     {
       "id": "ostep-persistence",
       "title": "持久性",
-      "description": "I/O 设备、文件系统、崩溃一致性与分布式文件。",
+      "description": "从设备和文件布局追踪一次写入，比较崩溃恢复、损坏检测和远程缓存的保证。",
       "status": "published",
       "lessons": [
         {
           "id": "ostep-io-devices-raid",
           "title": "I/O 设备、中断、DMA 与 RAID",
-          "summary": "从设备协议和冗余策略理解持久性吞吐与可靠性。",
+          "summary": "解释中断与 DMA 的分工，在四盘模型中计算条带和镜像容量，并按坏盘位置判断能否恢复。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -265,7 +265,7 @@
         {
           "id": "ostep-files-directories",
           "title": "文件、目录、硬链接与 fsync",
-          "summary": "把 POSIX 文件操作对照到 Java Path/Files。",
+          "summary": "在临时目录比较硬链接和符号链接，区分内容写入、文件同步、原子移动与目录项持久化。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -283,7 +283,7 @@
         {
           "id": "ostep-file-systems",
           "title": "文件系统实现、FFS 与日志结构",
-          "summary": "从 inode、访问路径到局部性优化理解文件系统设计。",
+          "summary": "沿目录项、inode 和数据块追踪读取，按块大小估算小文件开销，并比较 FFS 与 LFS 的布局。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -301,7 +301,7 @@
         {
           "id": "ostep-crash-consistency",
           "title": "崩溃一致性：FSCK 与预写日志",
-          "summary": "解释为什么写两个块可能在断电时留下不一致状态。",
+          "summary": "按每次持久化的先后枚举崩溃状态，比较有序写与可重放日志的保证。",
           "status": "published",
           "kind": "code",
           "bookReference": {
@@ -322,7 +322,7 @@
         {
           "id": "ostep-data-integrity",
           "title": "数据完整性：校验和与保护",
-          "summary": "理解扇区错误、单比特翻转和端到端校验。",
+          "summary": "区分奇偶校验、CRC 的检测能力与利用冗余修复已知坏块的条件。",
           "status": "published",
           "kind": "concept",
           "bookReference": {
@@ -340,7 +340,7 @@
         {
           "id": "ostep-distributed-files",
           "title": "分布式系统与 NFS/AFS 的核心取舍",
-          "summary": "理解 RPC、无状态服务、缓存一致性与会话语义。",
+          "summary": "用打开、更新、关闭和重开文件的时间线比较经典 NFS 与 AFS 缓存，再分析 RPC 超时后的重试歧义。",
           "status": "published",
           "kind": "concept",
           "bookReference": {

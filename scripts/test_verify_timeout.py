@@ -44,24 +44,33 @@ def verify_timeout(script):
             'import java.nio.file.*;\n'
             'public class DelayProbe {\n'
             '  public static void main(String[] args) throws Exception {\n'
-            '    Files.writeString(Path.of("pid.txt"), "" + ProcessHandle.current().pid());\n'
-            '    Thread.sleep(Long.parseLong(Files.readString(Path.of("delay.txt"))));\n'
+            '    Files.writeString(Path.of(System.getenv("PROBE_PID_PATH")), "" + ProcessHandle.current().pid());\n'
+            '    if (Files.exists(Path.of("notes.txt"))) throw new AssertionError("Inherited original file");\n'
+            '    Files.writeString(Path.of("notes.txt"), "created by probe");\n'
+            '    long delay = new java.util.Scanner(System.in).nextLong();\n'
+            '    Thread.sleep(delay);\n'
             '    System.out.println("PROBE_DONE");\n'
             '  }\n'
             '}\n', encoding="utf-8",
         )
         (root / "scripts/verify_manifest.tsv").write_bytes(
-            b"lesson with spaces\tprobe.DelayProbe\t-\tout\tPROBE_DONE\r\n"
+            b"lesson with spaces\tprobe.DelayProbe\tdelay.txt\tout;notes.txt\tPROBE_DONE\r\n"
         )
+        lesson = source.parents[1]
+        notes_path = lesson / "notes.txt"
+        out_marker = lesson / "out" / "keep.txt"
+        out_marker.parent.mkdir()
+        for marker in (notes_path, out_marker):
+            marker.write_bytes(b"original learner data")
         for delay, expected_exit in ((4000, 0), (60000, 1)):
-            lesson = source.parents[1]
-            pid_path = lesson / "pid.txt"
+            pid_path = root / "probe-pid.txt"
             pid_path.unlink(missing_ok=True)
-            (lesson / "delay.txt").write_text(str(delay), encoding="ascii")
+            (root / "scripts/delay.txt").write_text(str(delay), encoding="ascii")
             started = time.monotonic()
             try:
                 result = subprocess.run(
                     [str(bash), "scripts/verify_java.sh"], cwd=root,
+                    env={**os.environ, "PROBE_PID_PATH": str(pid_path)},
                     capture_output=True, text=True, encoding="utf-8",
                     errors="replace", timeout=90,
                 )
@@ -71,7 +80,10 @@ def verify_timeout(script):
                 )
                 assert pid_path.exists(), "Probe did not start"
                 assert not process_exists(int(pid_path.read_text())), "Orphaned JVM"
-                assert not (lesson / "out").exists(), "Compile output not cleaned"
+                for marker in (notes_path, out_marker):
+                    assert marker.read_bytes() == b"original learner data", "Changed original learner data"
+                assert not list(lesson.rglob("*.class")), "Compiled into the original lesson"
+
                 if delay == 60000:
                     assert "30s" in result.stdout and 29 <= elapsed < 45, (
                         f"Timeout elapsed={elapsed:.1f}s\n" + result.stdout

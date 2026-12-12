@@ -13,27 +13,43 @@
 `bind/listen/accept` 建立服务；`connect` 建立客户端；读写直到协议约定结束。
 
 ## 5. Minimal Code：最小示例
+新开 JShell，粘贴以下代码。程序在本机建立一对 TCP 套接字，两端读取都设有 2 秒超时。
+
 ```java
-try (java.net.ServerSocket server = new java.net.ServerSocket(0);
-     java.net.Socket client = new java.net.Socket("127.0.0.1", server.getLocalPort());
-     java.net.Socket accepted = server.accept()) {
-    // 客户端写一行；TCP 是字节流，必须约定行分隔符作为消息边界
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+
+try (var server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+     var client = new Socket("127.0.0.1", server.getLocalPort());
+     var accepted = server.accept()) {
+    client.setSoTimeout(2000);
+    accepted.setSoTimeout(2000);
+    var serverIn = new BufferedReader(new InputStreamReader(accepted.getInputStream(), StandardCharsets.UTF_8));
+    var clientIn = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
+
     client.getOutputStream().write("ping\n".getBytes(StandardCharsets.UTF_8));
-    // 服务端：读一行并“原样写回”——这才是回显，而不是只读取
-    String line = new java.io.BufferedReader(new java.io.InputStreamReader(
-        accepted.getInputStream(), StandardCharsets.UTF_8)).readLine();
-    accepted.getOutputStream().write((line + "\n").getBytes(StandardCharsets.UTF_8));
-    // 客户端：读取回显，验证双向通路
-    System.out.println(new java.io.BufferedReader(new java.io.InputStreamReader(
-        client.getInputStream(), StandardCharsets.UTF_8)).readLine());
+    String request = serverIn.readLine();
+    if (request == null) throw new EOFException("缺少请求行");
+    accepted.getOutputStream().write((request + "\n").getBytes(StandardCharsets.UTF_8));
+    String echoed = clientIn.readLine();
+    System.out.println(echoed == null ? "回读：EOF" : "回读：[" + echoed + "]");
 }
 ```
 
 ## 6. Observe：先预测，再运行
-先预测：只发送、不写回的“echo”能证明双向通路吗？再运行源码，核对三行输出（发送、收到、回显）是否一致。最后把服务端的写回语句注释掉，再运行一次——客户端 `readLine()` 会一直阻塞，这正说明回显必须由服务端显式完成。
+上面的短例只打印一行。每次从原版开始，只改服务端写响应的那一行，保持连接打开，预测后再核对。
+
+| 服务端写入 | 客户端观察 |
+| --- | --- |
+| 原样写 `ping` 和换行 | `回读：[ping]` |
+| 只写 `"\n"` 的 UTF-8 字节 | `回读：[]`，空行的长度为 0 |
+| 暂时注释掉服务端的 write | 约 2 秒后抛出 `SocketTimeoutException`，读操作没有得到一行 |
+
+完整的 Java 示例在回读之后还有一致性检查。正常运行时能看到发送、服务端读取、客户端回显三条业务记录。若在该版本只保留响应换行，`readLine()` 先返回空字符串，随后检查抛出 `IOException`，不会打印这三条记录。要观察失败的实际读值，将输出放在一致性检查之前。[完整回显示例](../examples/csapp_network_programming/com/javaroadmap/csapp/csapp_network_programming/App.java)
 
 ## 7. Modify：只改一个有意义的条件
-把服务端改成读取一行后原样返回；再观察客户端如何判断响应结束。
+恢复原版。在客户端写完请求后调用 `client.shutdownOutput()`，在服务端读取第一行后再用同一个 `serverIn` 调用 `readLine()`。第二次应返回 `null`，表示客户端已结束发送。服务端仍能沿相反方向回送 `ping`。
 
 ## 8. Exercise：独立完成
 实现本机 TCP echo：客户端发送一行，服务端返回一行，双方用临时端口并在 finally 中关闭。

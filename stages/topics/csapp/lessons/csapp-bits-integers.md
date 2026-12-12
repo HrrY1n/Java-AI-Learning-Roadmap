@@ -7,7 +7,7 @@ Java `int` 乘法结果突然变成负数；把 `int` 转成 `byte` 后值也改
 整数溢出不是随机错误，而是固定位宽、补码和截断规则共同决定的确定性结果。
 
 ## 3. Concept：核心概念
-计算机用固定比特表示整数。Java `int` 是 32 位补码，`byte` 是 8 位补码；高位截断和符号扩展会改变值。无符号运算在 Java 中需要 `Integer.toUnsignedLong` 等辅助方法。
+计算机用固定比特表示整数。Java `int` 是 32 位补码，`byte` 是 8 位补码；窄化可能丢掉高位；byte 扩为 int 时复制符号位，保持原有的有符号数值。无符号运算在 Java 中需要 `Integer.toUnsignedLong` 等辅助方法。
 
 ## 4. Mental Model：把机制装进一张图
 一个整数不是抽象数字，而是有限比特串。加法可能回绕，移位可能符号扩展，类型转换可能截断。
@@ -23,7 +23,7 @@ System.out.println(overflow + " / " + truncated);
 先预测 `overflow`、`truncated` 的值，再运行源码；用 `Integer.toBinaryString()` 打印关键中间值。
 
 ## 7. Modify：只改一个有意义的条件
-把 `300` 改为 `-300` 或把 `byte` 改成 `short`，比较截断结果和符号位变化。
+把 300 改为 -300，分别打印 `(int)(byte)-300` 和 `((byte)-300) & 0xff`。再试 16 位截断时用 `((short)n) & 0xffff`，解释为什么仍掩 0xff 看不出高八位。
 
 ## 8. Exercise：独立完成
 实现 `safeAdd(int a, int b)`，在溢出前抛出异常；另写测试证明边界 `Integer.MAX_VALUE`、`MIN_VALUE` 都被覆盖。

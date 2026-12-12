@@ -4,7 +4,7 @@
   "moduleId": "foundations",
   "kind": "foundation",
   "title": "synchronized 与互斥",
-  "summary": "每个对象一把锁；临界区让读-改-写不可分割。锁错对象等于没锁。",
+  "summary": "同一监视器上的临界区相互排斥；用两个工作线程比较共享锁与不同锁。",
   "contentState": "published",
   "relatedLessonIds": [
     "s04-visibility-volatile",
@@ -25,11 +25,11 @@
     },
     {
       "label": "修改一个条件",
-      "body": "把 increment 里的锁从 lock 换成 otherLock：两把锁各管各的，竞态立刻回来。再思考：若把 static increment 锁与另一个实例方法上的 synchronized 混用，它们互斥吗？"
+      "body": "t3、t4 原本都调用 increment(lock)。如果把两个调用点统一换成 otherLock，它们仍持同一把锁。另取副本只改 t4 的实参，让两个线程持不同锁对象，仍修改同一个 safeCount。哪一版保证 2000？写下依据，再比较运行结果。"
     },
     {
       "label": "独立练习",
-      "body": "完成编程实验室“线程安全计数器”（s04-safe-counter），并回答：为什么 SafeCounter.get() 也必须加 synchronized？（提示：监视器锁的 unlock happens-before lock 规则。）"
+      "body": "完成编程实验室的线程安全计数器。若 get() 可以与写线程并发运行，怎样让它读到同步更新？若只在所有写线程 join() 后读取一次，是什么动作建立了可见性？"
     },
     {
       "label": "项目迁移",

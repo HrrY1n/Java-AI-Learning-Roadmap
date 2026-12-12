@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createInitialState,
   exportBackup,
   importEvidence,
   loadState,
   mergeBackup,
+  readBackupFile,
   saveState,
   validateBackup,
   validateEvidence,
@@ -54,6 +55,25 @@ describe("版本化备份验证", () => {
     restored.drafts.exercise1!.code = "改变";
     expect(source.drafts.exercise1!.code).toBe("// 我的代码\n");
   });
+  it("10 MB 边界以 UTF-8 字节计数，新旧导出均可恢复，超限或无效文件会被拒绝", async () => {
+    const state = createInitialState();
+    for (let i = 0; i < 10; i++) {
+      state.drafts[`d${i}`] = { code: "文".repeat(320_000), updatedAt: late };
+    }
+    const remaining = 10_000_000 - new Blob([JSON.stringify(state)]).size;
+    state.drafts.d0.code += "x".repeat(remaining);
+    const legacy = new Blob([JSON.stringify(state, null, 2)]);
+    expect(legacy.size).toBeGreaterThan(10_000_000);
+    const current = new Blob([exportBackup(state)]);
+    expect(current.size).toBe(10_000_000);
+    expect(await readBackupFile(current)).toEqual(state);
+    expect(await readBackupFile(legacy)).toEqual(state);
+    await expect(readBackupFile(new Blob([current, " "]))).rejects.toThrow("10 MB");
+    state.drafts.d0.code += "x";
+    expect(() => exportBackup(state)).toThrow("10 MB");
+    await expect(readBackupFile(new Blob(["{}"]))).rejects.toThrow("版本");
+  });
+
   it("拒绝未来版本、缺字段、坏日期与越界值", () => {
     expect(() =>
       validateBackup({ ...createInitialState(), schemaVersion: 2 }),
@@ -200,6 +220,18 @@ describe("IndexedDB 持久化", () => {
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
     });
+  });
+  it("浏览器不提供 IndexedDB 时保持可导出的草稿，并向调用方报告读写失败", async () => {
+    const state = createInitialState();
+    state.drafts.scores = { code: "// 离开页面前保留草稿", updatedAt: late };
+    vi.stubGlobal("indexedDB", undefined);
+    try {
+      await expect(loadState()).rejects.toThrow("IndexedDB");
+      await expect(saveState(state)).rejects.toThrow("IndexedDB");
+      expect(await readBackupFile(new Blob([exportBackup(state)]))).toEqual(state);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("首次载入为空；串行保存后恢复最后快照", async () => {
     const first = await loadState();

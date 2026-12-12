@@ -30,8 +30,8 @@ public class App {
 
     // 删除指定索引处的元素
     public static void remove(int[] arr, int size, int index) {
-        if (index < 0 || index >= size) {
-            throw new IndexOutOfBoundsException("删除位置非法");
+        if (size > arr.length || index < 0 || index >= size) {
+            throw new IndexOutOfBoundsException("有效长度或删除位置非法");
         }
         // 从前往后逐位前移覆盖
         for (int i = index; i < size - 1; i++) {

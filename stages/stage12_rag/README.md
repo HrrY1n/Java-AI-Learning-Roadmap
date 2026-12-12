@@ -30,7 +30,7 @@ RAG 是最终知识库平台的 AI 核心，但必须从可解释的检索流水
 
 ## 现有内容怎么用
 
-- `examples/minimal_rag/`：关键词重叠检索与 mock 回答，只用于理解最小流水线。
+- [`examples/minimal_rag/`](examples/minimal_rag/)：根据中英文词项检索原文，摘录命中的片段并标明引用，无匹配时提示无法回答。运行命令和边界见[离线示例说明](examples/README.md)。
 - `examples/vector_retrieval/`：TF-IDF/cosine fallback 和 FAISS 容器；不等同于真实 embedding/生产向量库。
 - `examples/streamlit_demo/`：只保留最终网页 mini-project，作为 UI 参考。
 - `examples/evaluation/`：简单 substring 引用命中规则和报告；不等同于完整评测体系。

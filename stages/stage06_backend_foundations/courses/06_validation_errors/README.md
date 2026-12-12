@@ -84,4 +84,4 @@ curl -i .../api/students/abc                                                  # 
 
 ## 8. 与后面课程的联系
 
-课 7 接入 MyBatis/MySQL 后会出现新的异常家族：`DataAccessException`（SQL 错误）、约束冲突（`DuplicateKeyException`——注意它与内存版 `DuplicateStudentNoException` 的语义对应）、连接失败。异常映射表会新增行，但**结构不变**：这正是把映射集中在一处的回报。
+课 7 使用独立的 MyBatis 模块。运行 `StudentMapperMySqlIT` 时，重复学号会触发 `PersistenceException`，其原因是错误码为 1062 的 `SQLException`。目前 HTTP 服务仍用内存仓库。将来接入数据库时，应在仓库边界识别具体约束并转换为业务异常。连接失败和学号冲突的处理方式不同，不能把所有数据库错误都返回为 409。

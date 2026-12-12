@@ -22,7 +22,7 @@ public final class App {
         for (int[] row : matrix) for (int value : row) rowSum += value;
         long rowElapsed = System.nanoTime() - rowStart;
 
-        // 列优先：内层沿 r 变化，每次访问相距一行（约 2KB），更难命中缓存。
+        // 列优先：内层沿 r 变化，每次切换到另一行数组；两行之间的实际地址距离由 JVM 决定。
         long colStart = System.nanoTime();
         long colSum = 0;
         for (int c = 0; c < matrix[0].length; c++)

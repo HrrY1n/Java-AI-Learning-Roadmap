@@ -13,9 +13,11 @@ public final class App {
     public static void main(String[] args) throws Exception {
         System.out.println("=== 套接字编程：本机回环的 TCP echo ===");
         // ServerSocket 绑定临时端口（0 表示由操作系统分配），避免与其他服务冲突。
-        try (java.net.ServerSocket server = new java.net.ServerSocket(0);
+        try (java.net.ServerSocket server = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
              java.net.Socket client = new java.net.Socket("127.0.0.1", server.getLocalPort());
              java.net.Socket accepted = server.accept()) {
+            client.setSoTimeout(2_000);
+            accepted.setSoTimeout(2_000);
             // 客户端 -> 服务端：写一行文本。TCP 是字节流，必须约定行分隔符作为消息边界。
             java.io.BufferedWriter clientOut = new java.io.BufferedWriter(
                 new java.io.OutputStreamWriter(client.getOutputStream(), java.nio.charset.StandardCharsets.UTF_8));
@@ -29,7 +31,8 @@ public final class App {
             String received = serverIn.readLine();
             java.io.BufferedWriter serverOut = new java.io.BufferedWriter(
                 new java.io.OutputStreamWriter(accepted.getOutputStream(), java.nio.charset.StandardCharsets.UTF_8));
-            serverOut.write(received == null ? "" : received);
+            if (received == null) throw new java.io.EOFException("未收到请求行");
+            serverOut.write(received);
             serverOut.newLine();
             serverOut.flush();
 
@@ -37,6 +40,7 @@ public final class App {
             java.io.BufferedReader clientIn = new java.io.BufferedReader(
                 new java.io.InputStreamReader(client.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
             String echoed = clientIn.readLine();
+            if (!"ping".equals(echoed)) throw new java.io.IOException("回显与请求不一致");
             System.out.println("客户端发送：ping");
             System.out.println("服务端收到并原样写回：" + received);
             System.out.println("客户端读到回显：" + echoed);

@@ -51,7 +51,7 @@ import {
   loadState,
   mergeBackup,
   saveState,
-  validateBackup,
+  readBackupFile,
   type LearningState,
 } from "./lib/learning-store";
 import {
@@ -61,11 +61,15 @@ import {
   type HintLevel,
 } from "./lib/services";
 import { Markdown, Code } from "./components/Markdown";
+import { LearningCheck, LessonCoach } from "./components/LearningCheck";
+import { LessonRunInstructions } from "./components/LessonRunInstructions";
 import { LazyDocumentBody } from "./components/LazyDocumentBody";
 import { Dialog, handleTabKeys } from "./components/Dialog";
 import { CodeEditor } from "./components/CodeEditor";
 import { SearchDialog } from "./components/SearchDialog";
 import { OnJavaCard } from "./components/OnJavaCard";
+import { TopicReview } from "./components/TopicPractice";
+import { topicById } from "./lib/topic-review";
 import { TopicView } from "./components/TopicView";
 import { BrandLogo } from "./components/BrandLogo";
 import { SidebarNavigation } from "./components/SidebarNavigation";
@@ -77,7 +81,7 @@ type PageProps = {
   change: Change;
   notify: (message: string) => void;
 };
-type Route = { page: string; id: string; subId?: string };
+type Route = { page: string; id: string; subId?: string; openCheck?: boolean };
 // 全站按哈希路由；页面只呈现合法快照中的证据，不据此判定学习者已经掌握。
 // timestamp / *Link / dateLabel / Eyebrow / Badge / SectionTitle 是无副作用的展示辅助。
 const timestamp = () => new Date().toISOString();
@@ -113,6 +117,7 @@ function getRoute(): Route {
       page: page || "home",
       id: decodeURIComponent(id),
       subId: decodeURIComponent(subId),
+      openCheck: page === "topic" && parts[3] === "check",
     };
   } catch {
     return { page: "missing", id: "", subId: "" };
@@ -166,11 +171,12 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [dataDialog, setDataDialog] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [tutor, setTutor] = useState<string | null>(null);
+  const [tutor, setTutor] = useState<Lesson | Exercise | null>(null);
   const [reference, setReference] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const main = useRef<HTMLElement>(null);
   const sequence = useRef(0);
+  const loadedSnapshot = useRef<LearningState | null>(null);
   const dark =
     state.theme === "dark" || (state.theme === "system" && systemDark);
   const change: Change = (recipe) => {
@@ -210,7 +216,9 @@ export default function App() {
     loadState()
       .then((loaded) => {
         if (active) {
+          loadedSnapshot.current = loaded;
           setState(loaded);
+          setSaveStatus("已保存到此浏览器");
           setCanSave(true);
           setReady(true);
         }
@@ -227,7 +235,11 @@ export default function App() {
     };
   }, []);
   useEffect(() => {
-    const handle = () => setRoute(getRoute());
+    const handle = () => {
+      setTutor(null);
+      setReference(null);
+      setRoute(getRoute());
+    };
     window.addEventListener("hashchange", handle);
     return () => window.removeEventListener("hashchange", handle);
   }, []);
@@ -249,7 +261,9 @@ export default function App() {
     }
   }, [dark, state.theme, ready]);
   useEffect(() => {
-    if (!ready || !canSave) return;
+    // 读取并展示同一份快照无需写入，否则只读标签也会抢占 revision。
+    if (!ready || !canSave || state === loadedSnapshot.current) return;
+    loadedSnapshot.current = null;
     const current = ++sequence.current;
     setSaveStatus("正在保存");
     const timer = setTimeout(() => {
@@ -313,10 +327,7 @@ export default function App() {
   const currentStage: Stage =
     catalog.stages.find((stage) => stage.status === "学习中") ??
     catalog.stages[0];
-  const currentExercise =
-    catalog.exercises.find((item) => item.id === route.id) ??
-    catalog.exercises[0];
-  const openTutor = (id = currentExercise.id) => setTutor(id);
+  const currentExercise = catalog.exercises.find((item) => item.id === route.id);
   let content: ReactNode;
   if (!ready)
     content = (
@@ -336,6 +347,9 @@ export default function App() {
         lessonId={route.subId}
         state={state}
         onToggleRead={toggleTopicLessonRead}
+        openCheck={route.openCheck}
+        change={change}
+        reflection={(id) => <ReflectionForm {...props} id={id} />}
       />
     );
   else if (
@@ -347,14 +361,11 @@ export default function App() {
         key={route.id}
         {...props}
         lesson={catalog.lessons.find((item) => item.id === route.id)!}
-        onTutor={openTutor}
+        onTutor={setTutor}
         onReference={setReference}
       />
     );
-  else if (
-    route.page === "lab" &&
-    catalog.exercises.some((item) => item.id === route.id)
-  )
+  else if (route.page === "lab" && currentExercise)
     content = (
       <LabPage
         key={route.id}
@@ -362,7 +373,7 @@ export default function App() {
         exercise={currentExercise}
         dark={dark}
         saveStatus={saveStatus}
-        onTutor={openTutor}
+        onTutor={setTutor}
         onReference={setReference}
       />
     );
@@ -388,13 +399,18 @@ export default function App() {
     const doc = catalog.documents.find((item) => item.id === route.id)!;
     content = (
       <article className="document-page">
-        <Eyebrow>仓库原文 · 学习底稿</Eyebrow>
+        <Eyebrow>{doc.id === "ai-learning" ? "动手实践 · 六个阶段" : "仓库原文 · 学习底稿"}</Eyebrow>
         <h1>{doc.title}</h1>
         <p className="source-path">{doc.sourcePath}</p>
         <div className="notice">
           <BookOpen size={18} />
-          <span>仓库原文只读视图。浏览器记录与仓库学习状态分开保存。</span>
+          <span>{doc.id === "ai-learning"
+            ? "先找反例，再读解释。下方可以切换阶段，做完后试着独立写出一个测试。"
+            : "仓库原文只读视图。浏览器记录与仓库学习状态分开保存。"}</span>
         </div>
+        {doc.id === "ai-learning" && (
+          <LearningCheck key={route.subId} initialStage={route.subId} />
+        )}
         <LazyDocumentBody
           documentId={doc.id}
           sourcePath={doc.sourcePath}
@@ -643,13 +659,11 @@ export default function App() {
           notify={setToast}
         />
       )}
-      {tutor && (
-        <TutorDialog
-          {...props}
-          exercise={catalog.exercises.find((item) => item.id === tutor)!}
-          onClose={() => setTutor(null)}
-        />
-      )}
+      {tutor && ("hints" in tutor ? (
+        <TutorDialog {...props} exercise={tutor} onClose={() => setTutor(null)} />
+      ) : (
+        <LessonCoach lesson={tutor} onClose={() => setTutor(null)} />
+      ))}
       {reference && (
         <ReferenceDialog
           path={reference}
@@ -692,12 +706,17 @@ function HomePage({ state }: PageProps) {
       <div className="page-heading">
         <div>
           <Eyebrow>
-            个人学习空间 <span>Java 主线 · 循序渐进三个阶段</span>
+            个人学习空间 <span>Java 主线 · 已发布 {catalog.lessons.length} 课</span>
           </Eyebrow>
           <h1>
             把基础，写成自己的能力<span className="heading-period">。</span>
           </h1>
-          <p>从理解到独立实现。今天，继续一小步。</p>
+          <p>
+            从理解到独立实现。{" "}
+            <a className="text-link" href={`#/document/ai-learning/${lesson.stageId}`}>
+              AI 时代学什么？做一道判断题 <ArrowUpRight size={15} />
+            </a>
+          </p>
         </div>
         <a className="text-link heading-link" href="#/document/execution-plan">
           查看学习执行计划 <ArrowUpRight size={16} />
@@ -814,14 +833,14 @@ function HomePage({ state }: PageProps) {
             {catalog.currentTasks.map((task, index) => (
               <div className="task-item" key={task}>
                 <span className="task-number">
-                  {String(index).padStart(2, "0")}
+                  {String(index + 1).padStart(2, "0")}
                 </span>
                 <div>
                   <Markdown text={task} sourcePath="public-plan.md" />
                 </div>
                 <a
                   className="icon-button"
-                  aria-label={`打开当前任务 ${index}`}
+                  aria-label={`打开当前任务 ${index + 1}`}
                   href={
                     catalog.workspace.currentTaskRoutes[index] ?? "#/review"
                   }
@@ -857,12 +876,13 @@ function HomePage({ state }: PageProps) {
                 href={
                   catalog.exercises.some((item) => item.id === id)
                     ? labLink(id)
-                    : "#/review"
+                    : topicById.get(id)?.href ?? "#/review"
                 }
               >
                 <span>
                   {catalog.exercises.find((item) => item.id === id)?.title ??
-                    id}{" "}
+                    topicById.get(id)?.title ??
+                    catalog.predictions.find((item) => item.id === id)?.title ?? id}{" "}
                   · 我的复盘
                 </span>
                 <ChevronRight size={16} />
@@ -1168,7 +1188,7 @@ function LessonPage({
   onReference,
 }: PageProps & {
   lesson: Lesson;
-  onTutor: (id?: string) => void;
+  onTutor: (context: Exercise | Lesson) => void;
   onReference: (path: string) => void;
 }) {
   const [chaptersOpen, setChaptersOpen] = useState(false);
@@ -1225,9 +1245,10 @@ function LessonPage({
   const bodySections = lesson.markdown
     ? extractH2Sections(lesson.markdown)
     : [];
-  const exercise = catalog.exercises.find(
-    (item) => item.id === lesson.exerciseIds[0],
-  );
+  const exercises = lesson.exerciseIds
+    .map((id) => catalog.exercises.find((item) => item.id === id))
+    .filter((item): item is Exercise => !!item);
+  const exercise = exercises[0];
   return (
     <>
       <div className="lesson-toolbar">
@@ -1246,7 +1267,7 @@ function LessonPage({
         </span>
         <button
           className="button subtle small"
-          onClick={() => onTutor(exercise?.id)}
+          onClick={() => onTutor(exercise ?? lesson)}
         >
           <Sparkles size={16} />
           课程辅导
@@ -1359,6 +1380,25 @@ function LessonPage({
               />
             </div>
           )}
+          {lesson.moduleFiles && (
+            <section className="module-sources" aria-label="本课配置与测试">
+              <h2>对照讲义读源码</h2>
+              {lesson.moduleFiles.map((file) => (
+                <details key={file.path}>
+                  <summary>
+                    <FileCode2 size={16} />
+                    {file.path.split("/").at(-1)}
+                    <ChevronDown size={16} />
+                  </summary>
+                  <p className="source-path">{file.path}</p>
+                  <Code
+                    code={file.code}
+                    language={file.path.endsWith(".java") ? "java" : "text"}
+                  />
+                </details>
+              ))}
+            </section>
+          )}
           <section className="lesson-code" id="minimal-code">
             <div className="code-caption">
               <span>
@@ -1394,36 +1434,7 @@ function LessonPage({
                 <Code code={file.code} />
               </section>
             ))}
-          <details className="run-instructions">
-            <summary>
-              <Laptop size={17} />
-              在本地 JDK 运行本节源码 <ChevronDown size={16} />
-            </summary>
-            <p>
-              在包含 <code>com/</code> 的课程源码根目录中执行
-              {lesson.stageId === "05"
-                ? "（Stage 05 需额外在 -cp 中附上 MySQL Connector/J 驱动 JAR，并通过环境变量或 db.local.properties 提供测试库连接信息）"
-                : ""}
-              ：
-            </p>
-            <Code
-              language="text"
-              code={`javac -encoding UTF-8 -d out ${lesson.codeFiles
-                .map(
-                  (file) =>
-                    file.path.slice(file.path.indexOf("/com/") + 1),
-                )
-                .join(" ")}\njava -cp ${
-                lesson.stageId === "05"
-                  ? '"out:/path/to/mysql-connector-j-8.4.0.jar" # Windows PowerShell 请将冒号改为分号'
-                  : "out"
-              } ${lesson.packageName}.${lesson.className}`}
-            />
-            <p className="source-path">仓库来源：{lesson.codePath}</p>
-            <a href="#/document/environment" className="text-link">
-              环境搭建与 JDK 检查 <ArrowUpRight size={15} />
-            </a>
-          </details>
+          <LessonRunInstructions lesson={lesson} />
           {observe.map((step, i) => (
             <section
               className={`lesson-step ${i === 0 ? "observe-step" : ""}`}
@@ -1444,31 +1455,34 @@ function LessonPage({
           <OnJavaCard lessonId={lesson.id} />
           <div className="lesson-related">
             <SectionTitle title="把理解带进练习" />
-            {lesson.predictionIds.length > 0 && (
-              <a
-                className="related-link"
-                href={`#/practice/${lesson.predictionIds[0]}`}
-              >
+            {lesson.predictionIds.map((id) => (
+              <a key={id} className="related-link" href={`#/practice/${id}`}>
                 <Play size={19} />
                 <span>
-                  先做一道预测题
-                  <small>
-                    {lesson.predictionIds.join(" · ")}，验证你的心智模型
-                  </small>
+                  {catalog.predictions.find((item) => item.id === id)?.title}
+                  <small>预测题 {id} · 先写出结果，再运行验证</small>
                 </span>
                 <ArrowRight size={19} />
               </a>
-            )}
-            {exercise && (
-              <a className="related-link" href={labLink(exercise.id)}>
+            ))}
+            {exercises.map((item) => (
+              <a key={item.id} className="related-link" href={labLink(item.id)}>
                 <Code2 size={20} />
                 <span>
-                  {exercise.title}
+                  {item.title}
                   <small>独立实现 · 课程提示 L1–L4</small>
                 </span>
                 <ArrowRight size={19} />
               </a>
-            )}
+            ))}
+            <a className="related-link" href={`#/document/ai-learning/${lesson.stageId}`}>
+              <Lightbulb size={20} />
+              <span>
+                判断 AI 的建议是否可靠
+                <small>阶段 {lesson.stageId} · 选一个反例，再换个场景试试</small>
+              </span>
+              <ArrowRight size={19} />
+            </a>
           </div>
           <button
             className={`button ${state.lessons[lesson.id]?.read ? "secondary" : "primary"}`}
@@ -1944,7 +1958,7 @@ function LabPage({
   exercise: Exercise;
   dark: boolean;
   saveStatus: string;
-  onTutor: (id?: string) => void;
+  onTutor: (context: Exercise | Lesson) => void;
   onReference: (path: string) => void;
 }) {
   const code = state.drafts[exercise.id]?.code ?? exercise.starterCode;
@@ -2011,7 +2025,7 @@ function LabPage({
         </div>
         <button
           className="button secondary"
-          onClick={() => onTutor(exercise.id)}
+          onClick={() => onTutor(exercise)}
         >
           <Sparkles size={17} />
           课程辅导 <span className="keycap">L1–L4</span>
@@ -2070,7 +2084,7 @@ function LabPage({
               <p>从理解问题开始，每次解锁一级。</p>
               <button
                 className="text-link"
-                onClick={() => onTutor(exercise.id)}
+                onClick={() => onTutor(exercise)}
               >
                 打开课程提示 <ArrowRight size={15} />
               </button>
@@ -2549,6 +2563,7 @@ function ReviewPage({ state, onData }: PageProps & { onData: () => void }) {
           查看原文 <ArrowUpRight size={15} />
         </a>
       </div>
+      <TopicReview state={state} />
       <div className="review-grid">
         <section>
           <SectionTitle index="01" title="独立练习，分别看待" />
@@ -2633,7 +2648,7 @@ function ReviewPage({ state, onData }: PageProps & { onData: () => void }) {
                       ?.title ??
                       catalog.predictions.find((entry) => entry.id === id)
                         ?.title ??
-                      id}
+                      topicById.get(id)?.title ?? id}
                   </span>
                   <small>{dateLabel(item.updatedAt)}</small>
                 </header>
@@ -2661,7 +2676,7 @@ function ReviewPage({ state, onData }: PageProps & { onData: () => void }) {
                   href={
                     catalog.exercises.some((entry) => entry.id === id)
                       ? labLink(id)
-                      : `#/practice/${id}`
+                      : topicById.get(id)?.href ?? `#/practice/${id}`
                   }
                 >
                   返回现场 <ArrowUpRight size={14} />
@@ -2785,7 +2800,7 @@ function TutorDialog({
             ))}
           </ol>
           <p className="fine-print">
-            这是固定课程引导，不会自动分析或改写你的源码。
+            按常见错误关键词提供本地排查建议。日志只用于本次提示，不会上传。
           </p>
         </>
       ) : (
@@ -2837,9 +2852,7 @@ function DataDialog({
   const readFile = async (file?: File) => {
     if (!file) return;
     try {
-      if (file.size > 10_000_000)
-        throw new Error("文件超过 10 MB，已拒绝读取。");
-      setIncoming(validateBackup(JSON.parse(await file.text())));
+      setIncoming(await readBackupFile(file));
       setError("");
     } catch (err) {
       setIncoming(null);
@@ -3017,6 +3030,8 @@ function ReferenceDialog({
       if (
         !data ||
         typeof data !== "object" ||
+        !("sourcePath" in data) ||
+        data.sourcePath !== path ||
         !("content" in data) ||
         typeof data.content !== "string" ||
         !("language" in data) ||
@@ -3040,8 +3055,9 @@ function ReferenceDialog({
         if (path.endsWith("/MenuDemoApp.java")) views.menu = stamp;
         if (path.endsWith("/SimpleCalculatorApp.java"))
           views.calculator = stamp;
-        if (path.endsWith("/practice/answers.md"))
-          catalog.predictions.forEach((item) => {
+        catalog.predictions
+          .filter((item) => item.answerPath === path)
+          .forEach((item) => {
             views[item.id] = stamp;
           });
         return { ...current, referenceViews: views };

@@ -3,7 +3,7 @@
 
 
 def check_reference(answer, references):
-    return any(ref.lower() in answer.lower() for ref in references)
+    return any(ref.strip() and ref.strip().casefold() in answer.casefold() for ref in references)
 
 
 def main():

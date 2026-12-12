@@ -1,7 +1,7 @@
 # REST API 实战：把学生管理系统变成真正的 HTTP 服务
 
 > 对应工程：`stages/stage06_backend_foundations/student-api/`
-> 契约测试：`src/test/java/com/javaroadmap/stage06/api/web/StudentApiControllerTest.java`（14 条契约中的 7 条，全部走真实 HTTP）
+> 契约测试：`src/test/java/com/javaroadmap/stage06/api/web/StudentApiControllerTest.java`（7 条用例，全部走真实 HTTP）
 
 ## 1. 一步一步把接口长出来（含每一步的契约）
 
@@ -27,7 +27,7 @@
 
 ## 3. id 生成策略：一个被忽视的真实设计点
 
-内存版 `nextId()` = 现有最大 id + 1（`StudentService.create`）。这个策略在单机内存下正确，但课 7 换 MySQL 后会变成 `AUTO_INCREMENT`——**生成主键的责任从 Service 移交给数据库**。这正是"分层后每层可替换"的具体例子：接口 `save(Student)` 不变，变的是 id 从哪来。两条如实声明的边界：① `max+1` 非并发安全（多线程会生成重复 id，并发安全版是 Stage 04 任务 7 的实践）；② 删除最大 id 后该 id 会被新学生复用（内存版可接受，数据库自增不复用——这也是两者行为差异之一）。课程不回避这个差异：内存版返回的 id 是 Service 分配的，MySQL 版返回的 id 是插入后数据库回填的。
+如果两个 POST 同时读取「最大 id + 1」，它们可能获得同一个编号，后一次写入会覆盖前一条。现在由仓库在同一把锁内分配递增 id、核对唯一学号并保存对象。删除记录不会退回计数器。同一进程内新建的学生拥有不同 URL；重启服务会清空内存。独立的 MyBatis 实验使用 MySQL 的 `AUTO_INCREMENT`，插入后将 id 回填到对象。观察 `StudentServiceTest` 中并发创建和删除后继续创建的两个用例。
 
 ## 4. 契约测试：用真 HTTP 断言，而不是 mock 假象
 
@@ -69,4 +69,4 @@ DELETE /api/students/1       → 204；再 GET → 404
 
 ## 8. 与后面课程的联系
 
-课 6 把校验失败（400）与异常映射讲透；课 7 把 `InMemoryStudentRepository` 的背后换成 MyBatis+MySQL，Controller/Service/DTO/契约测试**一行不改**——分层收益的最终检验。
+课 6 讲校验失败与异常映射。课 7 在独立模块里通过 MyBatis 操作同一类学生数据；目前 HTTP 服务使用内存仓库。

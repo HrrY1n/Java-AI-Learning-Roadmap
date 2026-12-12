@@ -12,7 +12,7 @@ public class App {
 
     // 活动选择：按结束时间贪心，选出最多的互不重叠区间
     static List<int[]> selectActivities(int[][] activities) {
-        Arrays.sort(activities, (x, y) -> x[1] - y[1]); // 贪心策略：最早结束优先
+        Arrays.sort(activities, (x, y) -> Integer.compare(x[1], y[1])); // 贪心策略：最早结束优先
         List<int[]> selected = new ArrayList<>();
         int lastEnd = Integer.MIN_VALUE;
         for (int[] act : activities) {

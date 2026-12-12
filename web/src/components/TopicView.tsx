@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { loadContentBodies, type TopicLessonBody } from "../content-bodies";
+import { useContentBodies } from "../content-bodies";
+import { BodyLoadNotice } from "./LazyDocumentBody";
 import {
   Binary,
   GitBranch,
@@ -21,15 +22,26 @@ import { catalog } from "../catalog";
 import type { Topic, TopicLesson, TopicModule } from "../content-types";
 import { Markdown } from "./Markdown";
 import { extractH2Sections } from "../slug-heading";
+import { TopicPractice, TopicReview, type PracticeProps } from "./TopicPractice";
+import { MechanismLab } from "./MechanismLab";
 import { TopicVisualizer } from "./TopicVisualizer";
 import type { LearningState } from "../lib/learning-store";
 
-interface TopicViewProps {
+interface TopicViewProps extends PracticeProps {
   topicId?: string;
   lessonId?: string;
-  state: LearningState;
   onToggleRead: (lessonId: string) => void;
 }
+
+const experiments: Record<string, string> = {
+  "algo-binary-search": "二分查找",
+  "algo-binary-boundary": "重复值边界",
+  "git-record-changes": "暂存与提交",
+  "git-branch-create-merge": "分支合并",
+  "csapp-memory-hierarchy": "缓存命中",
+  "ostep-cpu-scheduling": "CPU 调度",
+  "net-reliable-tcp": "TCP 重传",
+};
 
 // 图标来自内容元数据，避免新增专题时把所有非算法专题误画成 Git。
 function topicIcon(topic: Topic) {
@@ -46,6 +58,7 @@ export function TopicView({
   lessonId,
   state,
   onToggleRead,
+  ...practice
 }: TopicViewProps) {
   // 1. 如果是教材索引精准跳转：如 #/topics/book/book-pro-git
   if (topicId === "book" && lessonId) {
@@ -75,6 +88,8 @@ export function TopicView({
     ) {
       return (
         <TopicLessonReader
+          key={`${currentLesson.id}/${practice.openCheck ? "check" : "lesson"}`}
+          {...practice}
           topic={topic}
           module={currentModule}
           lesson={currentLesson}
@@ -167,6 +182,7 @@ function TopicHub({
         </div>
       </div>
 
+      <TopicReview state={state} />
       <div className="topics-grid">
         {filteredTopics.map((topic) => {
           const Icon = topicIcon(topic);
@@ -176,6 +192,7 @@ function TopicHub({
             m.lessons.filter((l) => l.status === "published"),
           );
           const hasPublishedLessons = publishedLessons.length > 0;
+          const labs = publishedLessons.filter((lesson) => experiments[lesson.id]);
           const publishedModules = topic.modules.filter((m) => m.status === "published");
           const buildingModules = topic.modules.filter((m) => m.status === "building");
           const plannedModules = topic.modules.filter((m) => m.status === "planned" || m.status === "materials");
@@ -200,6 +217,17 @@ function TopicHub({
               <h2 className="topic-title">{topic.title}</h2>
               <div className="topic-subtitle">{topic.subtitle}</div>
               <p className="topic-desc">{topic.description}</p>
+
+              {labs.length > 0 && (
+                <div className="topic-lab-links">
+                  <span>动手实验</span>
+                  {labs.map(({ id }) => (
+                    <a key={id} className="text-link" href={`#/topic/${topic.id}/${id}`}>
+                      {experiments[id]} <ArrowRight size={14} />
+                    </a>
+                  ))}
+                </div>
+              )}
 
               <div className="topic-book-meta">
                 <Bookmark size={14} />
@@ -382,27 +410,23 @@ function TopicLessonReader({
   lesson,
   state,
   onToggleRead,
-}: {
+  ...practice
+}: PracticeProps & {
   topic: Topic;
   module: TopicModule;
   lesson: TopicLesson;
-  state: LearningState;
   onToggleRead: (lessonId: string) => void;
 }) {
   const isRead = !!state.lessons[lesson.id]?.read;
-
   // V2.1：正文与源码在懒加载 chunk 中——标题/导航即时渲染，正文到达后填充。
-  const [lessonBody, setLessonBody] = useState<TopicLessonBody | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setLessonBody(null);
-    loadContentBodies().then((bodies) => {
-      if (alive) setLessonBody(bodies.topics[lesson.id] ?? null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [lesson.id]);
+  const { bodies, status } = useContentBodies();
+  const lessonBody = bodies?.topics[lesson.id];
+  const dependencies = lessonBody?.dependencies ?? [];
+  const dir = lesson.codePath?.split("/com/")[0];
+  const sources = lesson.codePath && dir
+    ? [lesson.codePath, ...dependencies.map((item) => item.path)]
+        .map((path) => path.slice(dir.length + 1)).join(" ")
+    : "";
 
   // 寻找上一节与下一节
   const allLessons = topic.modules.flatMap((m) =>
@@ -535,7 +559,7 @@ function TopicLessonReader({
         {lesson.kind === "concept" && (
           <div className="meta-badge-item badge-concept">
             <BookOpen size={14} />
-            <span>概念精读课 · 侧重原理、心智模型与理论分析（无独立编程题）</span>
+            <span>概念精读课 · 侧重原理、心智模型与理论分析{lesson.codePath && " · 附可运行的 Java 示例"}</span>
           </div>
         )}
         {lesson.kind === "code" && (
@@ -565,25 +589,41 @@ function TopicLessonReader({
         </div>
       )}
 
+      {lessonBody?.check && (
+        <button type="button" className="topic-check-link"
+          onClick={() => {
+            document.getElementById("topic-check")?.focus({ preventScroll: true });
+            scrollToSection("topic-check");
+          }}>
+          <span>本课自测</span>
+          {state.predictions[lesson.id]
+            ? state.predictions[lesson.id].correct ? "上次答对 · 换个条件试试" : "上次答错 · 再试一次"
+            : "先做一道题，看看自己能否解释"}
+          <ArrowRight size={16} />
+        </button>
+      )}
+
       {/* 核心原理可视化交互组件 */}
       {visualizerType && (
         <div className="reader-visualizer-slot">
-          <TopicVisualizer key={lesson.id} type={visualizerType} />
+          <TopicVisualizer type={visualizerType} />
         </div>
       )}
+
+      <MechanismLab lessonId={lesson.id} />
 
       {/* 正文 Markdown（完整源码已去重，保留讲解片段）；正文为懒加载，短暂骨架后填充 */}
       <div className="lesson-markdown-body">
         {lessonBody ? (
-          <Markdown text={markdownBody} />
+          <Markdown text={markdownBody} sourcePath={lesson.sourcePath} />
         ) : (
-          <p className="reader-body-loading">正在载入正文…</p>
+          <BodyLoadNotice failed={status === "error" || status === "ready"} />
         )}
       </div>
 
       {/* Git 专用：交互式命令步进器 */}
-      {lesson.gitSteps && lesson.gitSteps.length > 0 && (
-        <GitStepsViewer key={lesson.id} steps={lesson.gitSteps} />
+      {lessonBody?.gitSteps && lessonBody.gitSteps.length > 0 && (
+        <GitStepsViewer steps={lessonBody.gitSteps} />
       )}
 
       {/* Java 课程专用：代码高亮展示（主文件 + 同包依赖文件，需要一起编译） */}
@@ -605,40 +645,36 @@ function TopicLessonReader({
               </pre>
             </div>
           </div>
-          {(lesson.codeFiles ?? [])
-            .filter((file) => file.className !== lesson.className)
-            .map((file) => (
-              <div className="lesson-code-block-card" key={file.path}>
-                <div className="code-card-header">
-                  <div className="code-title">
-                    <FileCode2 size={16} />
-                    <span>
-                      同包依赖类：{file.packageName}.{file.className}
-                    </span>
-                  </div>
-                  <span className="code-env-badge">需与主文件一起编译</span>
+          {dependencies.map((file) => (
+            <div className="lesson-code-block-card" key={file.path}>
+              <div className="code-card-header">
+                <div className="code-title">
+                  <FileCode2 size={16} />
+                  <span>
+                    同包依赖类：{file.packageName}.{file.className}
+                  </span>
                 </div>
-                <div className="code-card-content">
-                  <pre className="code-pre">
-                    <code>{file.code}</code>
-                  </pre>
-                </div>
+                <span className="code-env-badge">需与主文件一起编译</span>
               </div>
-            ))}
-          {(lesson.codeFiles?.length ?? 0) > 0 && lesson.codePath && (
+              <div className="code-card-content">
+                <pre className="code-pre">
+                  <code>{file.code}</code>
+                </pre>
+              </div>
+            </div>
+          ))}
+          {sources && (
             <div className="lesson-compile-hint">
-              <span>
-                本课包含 {(lesson.codeFiles?.length ?? 0) + 1} 个同包源码文件，需一起编译：
-                <code>
-                  javac -encoding UTF-8 -d out{" "}
-                  {[lesson.codePath, ...(lesson.codeFiles ?? []).map((f) => f.path)]
-                    .map((p) => p.slice(p.indexOf("/com/") + 1))
-                    .join(" ")}
-                </code>
-              </span>
+              从仓库根目录打开终端，逐行执行。上一步成功后再继续。
+              {dependencies.length > 0 && `本课包含 ${dependencies.length + 1} 个同包源码文件，需一起编译。`}
+              <code>{`cd ${dir}\njavac -encoding UTF-8 -d out ${sources}\njava -cp out ${lesson.packageName}.${lesson.className}`}</code>
             </div>
           )}
         </>
+      )}
+
+      {lessonBody?.check && (
+        <TopicPractice {...practice} state={state} lesson={lesson} check={lessonBody.check} />
       )}
 
       {/* 诚实学习底线提醒 */}

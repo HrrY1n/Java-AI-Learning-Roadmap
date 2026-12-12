@@ -23,7 +23,7 @@
     },
     {
       "label": "概念与心智模型",
-      "body": "List<Integer> 只能装 Integer。类型擦除：运行期仍是 Object，约束主要发生在编译期。方法泛型参数（让输入输出类型联动）本课示例未涉及，在独立练习中实现。"
+      "body": "Box<Integer> 的 setValue 接受 Integer，Box<String> 的 getValue 在源代码中返回 String。编译后，本例无上界的类型参数 T 擦除为 Object；盒中实际存放的对象仍保有自己的运行时类型。"
     },
     {
       "label": "预测运行",

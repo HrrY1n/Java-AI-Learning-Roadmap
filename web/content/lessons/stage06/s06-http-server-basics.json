@@ -14,19 +14,19 @@
   "steps": [
     {
       "label": "学习目标与场景",
-      "body": "课 5 你会用 Spring 注解十几行写出同样的接口。直接学注解答易记住的是\"咒语\"；本课用纯 JDK 的 com.sun.net.httpserver 手写一遍：路由分发、路径参数解析、状态码语义、JSON 手工拼接与异常兜底——每个注解背后的原始代码你都亲手写过一次。"
+      "body": "这一课手写学生查询服务，逐步拆开 Spring MVC 替你完成的工作。跟着 HttpExchange 看一次 GET 请求如何匹配路径、解析 id、选择状态码和返回 JSON。"
     },
     {
       "label": "预测运行",
-      "body": "运行 selftest 模式（./mvnw compile exec:java -Dexec.mainClass=... -Dexec.args=\"--selftest\"），对照三条输出预测：GET 列表返回 200 与 JSON、GET /1 返回 200、GET /999 返回 404 + 错误体。重点体会 404（资源不存在）与 500（服务器出错）的语义分界。"
+      "body": "在 stages/stage06_backend_foundations/maven-lab 目录先运行 ./mvnw compile，再运行 java -cp target/classes com.javaroadmap.stage06.lab.http.StudentHttpServer --selftest。预测三条结果：GET 列表 200、GET /1 200、GET /999 404。"
     },
     {
       "label": "修改一个条件",
-      "body": "把 selftest 的 999 改成 /api/students/abc——路径正则 \\d+ 不匹配，两个 GET 分支都接不住，请求落进分发兜底得到 405（不是 500，也不是你直觉里的 400）。这个粗粒度兜底把\"路径参数格式错\"与\"方法不支持\"混在一起，课 6 的全局异常处理与类型化映射正是对它的精细化。"
+      "body": "把第三条 GET 的 id 从 999 改成 abc 或 2147483648。两者都会返回 400。恢复 id 并把方法改成 POST，应返回 405 并带 Allow 响应头；请求额外的路径段会得到 404。"
     },
     {
       "label": "独立练习",
-      "body": "练习（courses/03_http_server/README.md 第 5 节）：给服务加 DELETE /api/students/{id}——存在返回 204（无体），不存在 404；selftest 增加两行断言。参考实现在 practice/answers/REFERENCE_DELETE.md（先自己写）。"
+      "body": "在独立副本中给单个学生添加 DELETE：成功返回 204 和空响应体，不存在返回 404。保留三条 GET，在 selftest 后追加删除和再次查询两条记录，并核对集合与单资源的 Allow 响应头。"
     },
     {
       "label": "项目迁移",
@@ -34,5 +34,8 @@
     }
   ],
   "bodyPath": "stages/stage06_backend_foundations/courses/03_http_server/README.md",
-  "codeDirectory": "stages/stage06_backend_foundations/maven-lab/src/main/java/com/javaroadmap/stage06/lab/http"
+  "codeDirectory": "stages/stage06_backend_foundations/maven-lab/src/main/java",
+  "moduleFiles": [
+    "src/test/java/com/javaroadmap/stage06/lab/http/StudentHttpServerTest.java"
+  ]
 }

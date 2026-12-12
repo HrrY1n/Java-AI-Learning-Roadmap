@@ -6,8 +6,8 @@ import java.util.Arrays;
  * 选择排序与堆排序：都是"每轮选出最值放到边界"，选法不同。
  * 对应《Hello 算法》11.2、11.7 节。
  *
- * 选择排序每轮线性扫描找最小值 O(n)；堆排序把"找最值"换成
- * 从大顶堆取堆顶 O(log n)，总复杂度从 O(n²) 降到 O(n log n)。
+ * 选择排序每轮线性扫描找最小值。堆排序先建一个大顶堆。
+ * 查看堆顶是 O(1)，移除最大值并恢复堆序最坏要 O(log n)，总计 O(n log n)。
  */
 public class App {
 
@@ -43,7 +43,7 @@ public class App {
 
     // 大顶堆下沉
     static void siftDown(int[] heap, int n, int i) {
-        while (true) {
+        while (i < n / 2) { // 只在存在左孩子时计算子下标
             int l = 2 * i + 1, r = 2 * i + 2, largest = i;
             if (l < n && heap[l] > heap[largest]) largest = l;
             if (r < n && heap[r] > heap[largest]) largest = r;

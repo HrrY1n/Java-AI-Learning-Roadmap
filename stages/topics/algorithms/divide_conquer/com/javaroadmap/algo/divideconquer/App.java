@@ -9,11 +9,12 @@ import java.util.Arrays;
 public class App {
 
     // 分治求区间和：分解为左右两半分别求和，合并即相加
-    static long rangeSum(int[] a, int lo, int hi, int[] depth) {
+    static long rangeSum(int[] a, int lo, int hi, int[] splits) {
+        if (lo > hi) return 0; // 空区间的和
         if (lo == hi) return a[lo]; // 基线：单个元素直接返回
         int mid = lo + (hi - lo) / 2;
-        depth[0]++;
-        return rangeSum(a, lo, mid, depth) + rangeSum(a, mid + 1, hi, depth);
+        splits[0]++;
+        return rangeSum(a, lo, mid, splits) + rangeSum(a, mid + 1, hi, splits);
     }
 
     // 归并排序是分治的经典落地：分到最小，再有序合并
@@ -35,10 +36,10 @@ public class App {
 
     public static void main(String[] args) {
         int[] data = {8, 3, 5, 1, 9, 2};
-        int[] depth = {0};
-        long sum = rangeSum(data, 0, data.length - 1, depth);
+        int[] splits = {0};
+        long sum = rangeSum(data, 0, data.length - 1, splits);
         System.out.println("分治求和 8+3+5+1+9+2 = " + sum);
-        System.out.println("递归分解次数：" + depth[0]);
+        System.out.println("递归分解次数：" + splits[0]);
         int[] sorted = data.clone();
         mergeSort(sorted, 0, sorted.length - 1, new int[sorted.length]);
         System.out.println("分治排序结果：" + Arrays.toString(sorted));

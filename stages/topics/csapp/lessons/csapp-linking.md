@@ -17,13 +17,13 @@ C 链接器在编译后合并目标文件、解析符号并重定位地址；Jav
 javac -cp lib/a.jar App.java
 java -cp .:lib/a.jar App
 ```
-`-cp` 表达运行时类路径，不等于 C 的静态链接。
+javac 的 -cp 用于编译时寻找类型；java 的 -cp 用于运行时寻找类。命令假设 App 在默认包、库在 lib/a.jar。Windows 的类路径分隔符为分号，例如 `java -cp ".;lib/a.jar" App`。
 
 ## 6. Observe：先预测，再运行
-故意删除依赖运行，观察 `NoClassDefFoundError` 或 `ClassNotFoundException`。
+在临时目录保留依赖文件，只从运行时类路径中去掉它。直接使用缺失类可能得到 NoClassDefFoundError，显式 Class.forName 查找失败会抛 ClassNotFoundException。
 
 ## 7. Modify：只改一个有意义的条件
-把依赖放回类路径但保留两个不同版本，观察优先加载和冲突提示。
+把含同名类的两个版本分别排在普通类路径首位。若编译期调用的方法在选中的版本中缺失，观察 NoSuchMethodError；仅仅有重复类不一定打印冲突提示。
 
 ## 8. Exercise：独立完成
 画出 C 静态链接、动态链接和 Java 类加载的时序图，并说明各自错误阶段。

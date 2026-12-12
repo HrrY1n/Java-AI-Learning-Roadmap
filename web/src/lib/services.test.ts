@@ -25,6 +25,22 @@ describe("确定性输出比较", () => {
 });
 
 describe("诚实的服务能力", () => {
+  it.each([
+    ["java.lang.ArrayIndexOutOfBoundsException", "下标"],
+    ["ArithmeticException: / by zero", "除数"],
+    ["NullPointerException", "引用"],
+    ["InputMismatchException", "Scanner"],
+    ["NoSuchFileException", "绝对路径"],
+    ["ClassNotFoundException: com.mysql.cj.jdbc.Driver", "Connector/J"],
+    ["Duplicate entry", "约束名"],
+    ["NoClassDefFoundError", "classpath"],
+    ["某段非标准错误", "中间值"],
+  ])("给 %s 提供可验证的排查步骤", (error, clue) => {
+    const steps = courseTutor.debug(error);
+    expect(steps).toHaveLength(5);
+    expect(steps[1]).toContain(clue);
+    expect(steps.join("")).not.toContain(error);
+  });
   it("没有执行器和模型时明确拒绝调用", async () => {
     expect(localExecutor.available).toBe(false);
     await expect(

@@ -4,7 +4,7 @@
   "moduleId": "backend-foundations",
   "kind": "foundation",
   "title": "Maven 工程基础",
-  "summary": "理解坐标、依赖与生命周期三件事，用 Maven Wrapper 在零预装环境下构建可运行的 Java 工程。",
+  "summary": "从 JDBC 驱动的手工配置出发，理解坐标、依赖和生命周期，用 Maven Wrapper 构建 Java 工程。",
   "contentState": "published",
   "relatedLessonIds": [
     "s05-jdbc-dao"
@@ -14,15 +14,15 @@
   "steps": [
     {
       "label": "学习目标与场景",
-      "body": "Stage 01–05 一直用 javac + java 直接构建——依赖只有 JDK，这条路是通的。真实后端项目会有上百个第三方库：下载 jar、拼 classpath、统一版本全部失控。Maven 用标准化目录、声明式依赖和标准生命周期解决这三件事；本课在 maven-lab 工程里实际跑通 compile/test/package，并解释仓库里为什么提交了 mvnw 而不是让你预装 Maven。"
+      "body": "前四阶段的示例多用 JDK 就能运行。Stage 05 开始，运行 JDBC 示例需要手动准备驱动和 classpath。Maven 用 pom.xml 声明依赖，统一编译、测试和打包流程。Wrapper 固定 Maven 版本，首次使用需要 JDK 和网络。"
     },
     {
       "label": "预测运行",
-      "body": "在 maven-lab 目录执行三连：./mvnw compile（预测 target/classes 出现什么）、./mvnw test（预测 Tests run 是多少、为什么第二次更快）、./mvnw package（预测 jar 文件名）。把每次的实际输出与预测对照——生命周期是流水线而不是三条独立命令，这是本课最重要的体感。"
+      "body": "在 maven-lab 中依次运行 `./mvnw compile`、`./mvnw test`、`./mvnw package`。先预测 classes、测试报告和 jar 分别在哪一步出现，再检查 target 目录。比较 test 和 package 的日志，哪些阶段又执行了一次？"
     },
     {
       "label": "修改一个条件",
-      "body": "把 pom.xml 的 maven.compiler.release 从 21 改成 8 再 ./mvnw test：预测成功还是失败？这个实验会逼你分清\"release 决定产物兼容哪个 Java 版本\"与\"你现在用什么 JDK 构建\"是两件事。改回 21。"
+      "body": "在副本里把 pom.xml 的 maven.compiler.release 从 21 改为 8，再运行 `./mvnw clean test`，避免旧的编译产物干扰实验。找到第一处不支持的 API 或语法，解释目标版本与本机 JDK 版本的区别。改回 21 后重新测试。"
     },
     {
       "label": "独立练习",
@@ -34,5 +34,8 @@
     }
   ],
   "bodyPath": "stages/stage06_backend_foundations/courses/01_maven_basics/README.md",
-  "codeDirectory": "stages/stage06_backend_foundations/maven-lab/src/main/java/com/javaroadmap/stage06/lab"
+  "codeDirectory": "stages/stage06_backend_foundations/maven-lab/src/main/java/com/javaroadmap/stage06/lab",
+  "moduleFiles": [
+    "pom.xml"
+  ]
 }

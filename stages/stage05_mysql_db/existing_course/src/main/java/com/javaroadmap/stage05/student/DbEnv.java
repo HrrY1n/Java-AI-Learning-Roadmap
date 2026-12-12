@@ -16,6 +16,17 @@ import java.util.Properties;
 public final class DbEnv {
     private DbEnv() {}
 
+    /** 脚本先检查指定测试库的连接与登录权限，再运行建表实验。 */
+    public static void main(String[] args) throws SQLException {
+        DriverManager.setLoginTimeout(5);
+        try (Connection connection = openConnection()) {
+            if (!connection.isValid(3)) {
+                throw new SQLException("数据库连接无效，请核对测试库服务及连接配置。");
+            }
+            System.out.println("测试库 JDBC 连接成功。");
+        }
+    }
+
     public static Connection openConnection() throws SQLException {
         Properties props = loadProperties();
         String url = resolve("JRL_MYSQL_URL", props.getProperty("url"));

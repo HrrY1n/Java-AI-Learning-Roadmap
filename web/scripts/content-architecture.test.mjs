@@ -465,6 +465,10 @@ test("未发布预测小节不会经来源文档泄露", async () => {
 test("专题小节与教材索引的非法引用在构建期失败", async () => {
   const { repoRoot, contentRoot } = await makeRepo({ withRegistry: false });
   const writeTopics = async (lessonId, stageLinks) => {
+    await mkdir(path.join(contentRoot, "topic-checks"), { recursive: true });
+    await writeFile(path.join(contentRoot, "topic-checks/topic-x.json"), JSON.stringify({
+      [lessonId]: { question: "Which?", choices: ["a", "b", "c"], answer: 0, hint: "hint", why: "reason", transfer: "try" },
+    }));
     await writeFile(
       path.join(contentRoot, "topics.json"),
       JSON.stringify(
@@ -603,6 +607,48 @@ test("javaFiles 拒绝逃出仓库的目录", async () => {
         /逃出仓库/,
       );
     }
+  } finally {
+    await rm(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("算法主类或同包辅助类漂移时在构建期失败", async () => {
+  const { repoRoot, contentRoot } = await makeRepo({ withRegistry: false });
+  const sourceDir = "stages/topics/algorithms/toy/com/javaroadmap/algo/toy";
+  const packageName = "com.javaroadmap.algo.toy";
+  const main = `package ${packageName};\npublic class App {}\n`;
+  const helper = `package ${packageName};\npublic class Node {}\n`;
+  const lesson = {
+    id: "algo-toy", title: "Toy", status: "published", className: "App", packageName, code: main,
+    codePath: `${sourceDir}/App.java`,
+    codeFiles: [{ path: `${sourceDir}/Node.java`, packageName, className: "Node", code: helper }],
+  };
+  const save = () => writeFile(path.join(contentRoot, "topics.json"), JSON.stringify({
+    topics: [{ id: "topic-algo", status: "published", modules: [{ id: "m", status: "published", lessons: [lesson] }] }],
+  }));
+  try {
+    await mkdir(path.join(repoRoot, sourceDir), { recursive: true });
+    await writeFile(path.join(repoRoot, sourceDir, "App.java"), main);
+    await writeFile(path.join(repoRoot, sourceDir, "Node.java"), helper);
+    await writeFile(path.join(repoRoot, sourceDir, "MyNotes.java"), "unpublished personal draft");
+    await mkdir(path.join(contentRoot, "topic-checks"));
+    await writeFile(path.join(contentRoot, "topic-checks/topic-algo.json"), JSON.stringify({
+      "algo-toy": { question: "Q", choices: ["A", "B", "C"], answer: 1, hint: "h", why: "w", transfer: "t" },
+    }));
+    await save();
+    const catalog = await buildCatalog({ repoRoot, contentRoot });
+    assert.equal(catalog.topics[0].modules[0].lessons[0].codePath, `${sourceDir}/App.java`);
+    assert.deepEqual(catalog.topics[0].modules[0].lessons[0].codeFiles.map((file) => file.className), ["Node"]);
+    lesson.code = undefined;
+    await save();
+    await assert.rejects(() => buildCatalog({ repoRoot, contentRoot }), /算法主源码与仓库文件不一致/);
+    lesson.code = main;
+    await save();
+    await writeFile(path.join(repoRoot, sourceDir, "App.java"), main.replace("{}", "{ int changed; }"));
+    await assert.rejects(() => buildCatalog({ repoRoot, contentRoot }), /算法主源码与仓库文件不一致/);
+    await writeFile(path.join(repoRoot, sourceDir, "App.java"), main);
+    await writeFile(path.join(repoRoot, sourceDir, "Node.java"), helper.replace("{}", "{ int changed; }"));
+    await assert.rejects(() => buildCatalog({ repoRoot, contentRoot }), /算法辅助源码与仓库文件不一致/);
   } finally {
     await rm(repoRoot, { recursive: true, force: true });
   }

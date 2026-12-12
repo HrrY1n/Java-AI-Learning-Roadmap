@@ -17,6 +17,33 @@ const webRoot = path.resolve(
 const repoRoot = path.resolve(webRoot, "..");
 const contentRoot = path.join(webRoot, "content");
 
+// 构建时保留完整课程供校验；发布时只有读者页面需要的字段进入按需正文。
+export function splitCatalogBodies(catalog) {
+  const publishedCatalog = structuredClone(catalog);
+  const bodyPayload = { topics: {}, documents: {} };
+  for (const topic of publishedCatalog.topics ?? []) {
+    for (const module of topic.modules ?? []) {
+      for (const lesson of module.lessons ?? []) {
+        const { markdown = "", code = "", check, gitSteps, codeFiles = [] } = lesson;
+        const dependencies = codeFiles.filter((file) => file.path !== lesson.codePath);
+        bodyPayload.topics[lesson.id] = {
+          markdown, code,
+          ...(check ? { check } : {}),
+          ...(dependencies.length ? { dependencies } : {}),
+          ...(gitSteps?.length ? { gitSteps } : {}),
+        };
+        for (const field of ["markdown", "code", "codeFiles", "gitSteps", "check"])
+          delete lesson[field];
+      }
+    }
+  }
+  for (const document of publishedCatalog.documents ?? []) {
+    bodyPayload.documents[document.id] = document.markdown ?? "";
+    delete document.markdown;
+  }
+  return { publishedCatalog, bodyPayload };
+}
+
 // 组装只读 Catalog；write=true 时写出生成的 catalog.json 和 reference/*.json，
 // updateRegistry 是显式登记新 ID 的维护动作，完成后会不带豁免复验稳定 ID 契约。
 export async function generateCatalog({ write = true, updateRegistry = false } = {}) {
@@ -52,37 +79,12 @@ export async function generateCatalog({ write = true, updateRegistry = false } =
     // 元数据；专题课正文与源码、仓库文档正文写入独立的 content-bodies.json，
     // 由前端按需动态 import（reading 页/搜索打开时才加载），首屏不再携带 58% 的正文。
     // 内存中的 catalog 结构保持完整——node 测试与门禁以 buildCatalog 输出为准。
-    const bodyPayload = { topics: {}, documents: {} };
-    for (const topic of catalog.topics ?? []) {
-      for (const module of topic.modules ?? []) {
-        for (const lesson of module.lessons ?? []) {
-          bodyPayload.topics[lesson.id] = {
-            markdown: lesson.markdown ?? "",
-            code: lesson.code ?? "",
-          };
-        }
-      }
-    }
-    for (const document of catalog.documents ?? []) {
-      bodyPayload.documents[document.id] = document.markdown ?? "";
-    }
+    const { publishedCatalog, bodyPayload } = splitCatalogBodies(catalog);
     await writeFile(
       path.join(webRoot, "src/generated/content-bodies.json"),
       `${JSON.stringify(bodyPayload, null, 2)}\n`,
       "utf8",
     );
-    const publishedCatalog = structuredClone(catalog);
-    for (const topic of publishedCatalog.topics ?? []) {
-      for (const module of topic.modules ?? []) {
-        for (const lesson of module.lessons ?? []) {
-          delete lesson.markdown;
-          delete lesson.code;
-        }
-      }
-    }
-    for (const document of publishedCatalog.documents ?? []) {
-      delete document.markdown;
-    }
     await writeFile(
       path.join(webRoot, "src/generated/catalog.json"),
       `${JSON.stringify(publishedCatalog, null, 2)}\n`,

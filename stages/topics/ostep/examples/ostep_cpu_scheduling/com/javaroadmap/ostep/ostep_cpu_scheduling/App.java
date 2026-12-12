@@ -8,7 +8,7 @@ package com.javaroadmap.ostep.ostep_cpu_scheduling;
  * 这是作业模型模拟，不是操作系统调度器，也不测量真实 CPU。
  */
 public final class App {
-    /** burst：该作业需要占用 CPU 的时间片数量（教学单位，不是毫秒）。 */
+    /** burst：该作业需要占用 CPU 的时间单位数（一次派发可包含多个时间单位）。 */
     private record Job(String name, int arrive, int burst) {}
 
     private static final int QUANTUM = 4;
@@ -27,7 +27,7 @@ public final class App {
         simulateFifo(jobs);
         simulateSjf(jobs);
         simulateRoundRobin(jobs);
-        System.out.println("提示：三种指标（周转/响应）无法同时最优，请把上表与你的预测对照。");
+        System.out.println("提示：比较三种策略的周转与响应；这组作业的 SJF 在这两项平均值上都较低。");
         System.out.println("示例结束。请在本地独立完成练习，不要把演示输出当作生产验证。");
     }
 
@@ -83,7 +83,7 @@ public final class App {
             if (firstStart[index] == -1) firstStart[index] = now;
             int run = Math.min(QUANTUM, remaining);
             now += run;
-            System.out.println("  [" + now + "] 运行 " + jobs[index].name() + " " + run + " 个时间片");
+            System.out.println("  [" + now + "] 运行 " + jobs[index].name() + " " + run + " 个时间单位");
             if (run < remaining) {
                 queue.addLast(new int[] {index, remaining - run});
             } else {

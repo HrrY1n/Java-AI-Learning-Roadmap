@@ -19,7 +19,7 @@
     },
     {
       "label": "预测运行",
-      "body": "起服务后逐条打四个错误请求：三字段全错的 POST（预测 fieldErrors 有哪几个键）、学号冲突（409 + Conflict）、/api/students/abc（400 还是 500？映射分支在哪）、以及一个你自造的未知异常（验证 500 响应体不含内部细节）。自动化断言见 validationFailuresReturn400WithFieldErrors。"
+      "body": "先尝试空学号、空姓名、越界分数或错误邮箱。预测哪些字段会出现在 fieldErrors 中，并与 validationFailuresReturn400WithFieldErrors 实际发送的请求对照。再测试重复学号和非数字路径参数，解释 409 和 400 的区别。"
     },
     {
       "label": "修改一个条件",
@@ -27,13 +27,16 @@
     },
     {
       "label": "独立练习",
-      "body": "练习 5（practice/s06_tasks.md）：给课 5 独立练习的接口加学号格式校验——注意路径参数校验与 body 校验的异常类型不同（ConstraintViolationException vs MethodArgumentNotValidException），需要新增映射分支，否则会掉进 500。"
+      "body": "给练习 4 的学号查询接口加格式校验。分别发送非法路径参数和非法 JSON 请求体，记录实际异常类型，再补上对应的 400 响应测试。注意不同校验配置可能触发不同的异常。"
     },
     {
       "label": "项目迁移",
-      "body": "课 7 接入 MySQL 后异常家族扩容：DataAccessException、DuplicateKeyException（与内存版 DuplicateStudentNoException 语义对应）——映射表新增行，但集中映射的结构不变。"
+      "body": "数据库也可能报告重复学号。设想怎样在仓库边界把唯一键冲突转换成领域错误，并和连接断开区分。课 7 可以在独立 Mapper 实验里检验原始数据库错误。"
     }
   ],
   "bodyPath": "stages/stage06_backend_foundations/courses/06_validation_errors/README.md",
-  "codeDirectory": "stages/stage06_backend_foundations/student-api/src/main/java/com/javaroadmap/stage06/api"
+  "codeDirectory": "stages/stage06_backend_foundations/student-api/src/main/java/com/javaroadmap/stage06/api",
+  "moduleFiles": [
+    "src/test/java/com/javaroadmap/stage06/api/web/StudentApiControllerTest.java"
+  ]
 }

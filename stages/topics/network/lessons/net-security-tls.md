@@ -4,31 +4,37 @@
 HTTPS 已经加密，为什么还要校验证书、控制权限和日志？
 
 ## 2. Why：为什么这个问题值得系统理解
-网络安全需要同时满足机密性、完整性、可用性和身份鉴别；不同层保护不同威胁。
+客户端需要知道对端是谁，并保护传输中的数据。服务端还要判断这个用户有没有权限读取某一条记录，日志也可能在解密后泄露信息。
 
 ## 3. Concept：核心概念
-对称加密保护数据，公钥加密交换密钥；MAC 与签名保证完整性；TLS 在传输层提供安全通道。防火墙和 IDS 处理边界与入侵检测。
+以常见 TLS 1.3 证书认证的完整握手为例。双方通过临时密钥交换计算共享秘密，结合握手记录派生密钥。客户端验证证书链、有效期和目标服务名称，并检查对端对握手记录的签名。Finished 消息验证握手完整性。应用记录用带认证的对称加密保护机密性与完整性。会话恢复等模式的流程有差别。
 
 ## 4. Mental Model：把机制装进一张图
-`身份鉴别 -> 密钥协商 -> 加密/完整性 -> 记录日志/响应`。
+区分三个问题。客户端允许哪些协议，双方实际选中了哪个协议，对端身份能否通过验证。HTTPS 返回 403 时已经得到了 HTTP 响应，应该先查响应来自哪个服务或网关，以及它的权限规则。
 
 ## 5. Minimal Code：最小示例
+JShell 只查看本机配置，不发网络请求。
+
 ```java
-SSLContext context = SSLContext.getDefault();
-System.out.println(context.getProtocol());
+import javax.net.ssl.*;
+var ctx = SSLContext.getDefault();
+System.out.println(ctx.getProtocol());
+System.out.println(java.util.Arrays.toString(ctx.getDefaultSSLParameters().getProtocols()));
 ```
 
 ## 6. Observe：先预测，再运行
-查看 JVM 默认 SSL 协议名称；再把一个 HTTPS 客户端指向只支持旧协议或不被信任证书的本机服务（自建实验环境），观察 `SSLHandshakeException` 与 HTTP 4xx/5xx、`ConnectException`、`UnknownHostException` 分属不同层，排查时先分层再定位。不要用自签名证书绕过生产校验。
+第一行可能是 Default，表示上下文的协议名称。第二行是默认启用的候选列表。没有握手就没有本次连接的协商版本。实际 HTTPS 请求成功后，可从 HttpResponse.sslSession() 取得可选的 SSLSession，再查看其 getProtocol()。
 
 ## 7. Modify：只改一个有意义的条件
-为本地 HTTPS 服务配置受信任证书，观察握手与证书校验差异。
+把 getDefaultSSLParameters 换成 getSupportedSSLParameters。实现支持的协议集合可能更大。两张列表都不表示某个远端正在使用的版本。
 
 ## 8. Exercise：独立完成
-设计一个 HTTPS 客户端检查清单：证书、协议版本、超时、重试和敏感日志。
+将 UnknownHostException、ConnectException、SSLHandshakeException 和 HTTP 403 分别放到名称解析、建立连接、握手和 HTTP 响应阶段。每项写出一个待验证的原因和一条可安全记录的信息。
 
 ## 9. Real Usage：联系 Java 与工程实践
-API 安全、支付和内部服务调用都要区分传输安全、业务鉴权与审计。
+保留证书链与主机名校验。排查时记录阶段、错误类型和请求标识，避免记录令牌或私人正文。业务权限检查仍须在服务端执行。
 
 ## 来源与出处
 《计算机网络：自顶向下方法（原书第 8 版中文版）》第 8 章（印刷页 398-447，PDF 第 417-473 页）。
+
+参考 [TLS 1.3 握手认证](https://www.rfc-editor.org/rfc/rfc8446.html#section-4.4)、[服务身份验证](https://www.rfc-editor.org/rfc/rfc9525.html) 和 [Java SSLContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLContext.html)。

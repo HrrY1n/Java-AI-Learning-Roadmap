@@ -8,8 +8,7 @@ public class App {
         int result = calculator.add(10, 20);
         System.out.println("结果：" + result);
 
-        // 变量捕获：lambda 抓住的是 base 这个局部变量，不是它的拷贝——
-        // 所以 Java 要求它捕获后不能再改（final 或"有效 final"）。
+        // lambda 使用创建时捕获的局部值。base 没有被重新赋值，因此是有效 final。
         int base = 10;
         Calculator withBase = (a, b) -> a + b + base;
         System.out.println("带基数结果：" + withBase.add(10, 20));

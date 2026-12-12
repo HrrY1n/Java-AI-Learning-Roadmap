@@ -22,10 +22,10 @@ public class SourceToRuntime {
 ```
 
 ## 6. Observe：先预测，再运行
-先预测：`System.out.println` 至少经过哪些层？再运行命令 `javap -c SourceToRuntime` 查看字节码，并对比 `java` 命令的输出。
+将代码保存为 SourceToRuntime.java。在该目录依次运行 `javac -encoding UTF-8 SourceToRuntime.java`、`javap -c SourceToRuntime` 和 `java SourceToRuntime`。在反汇编中找到 getstatic 与 invokevirtual，区分“取标准输出对象”和“调用 println”。
 
 ## 7. Modify：只改一个有意义的条件
-把输出文本改成包含中文并指定 `-Dfile.encoding=UTF-8` 运行。观察编码、终端与操作系统如何共同影响结果。
+用 `java SourceToRuntime > hello.txt` 将同一段输出送入文件，再用相同编码读取。源码编码、标准输出采用的编码和显示端的解码是三件事。一次 println 和一次底层 write 没有一一对应关系，这个例子也无需网络。
 
 ## 8. Exercise：独立完成
 画出一次 Java 程序从 `javac` 到进程退出经过的层，并标注哪一层属于编译器、JVM、操作系统、硬件或网络。不要把 JVM 栈和进程虚拟内存混在一起。

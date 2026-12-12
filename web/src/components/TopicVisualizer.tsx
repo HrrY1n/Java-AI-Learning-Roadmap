@@ -37,28 +37,25 @@ export function TopicVisualizer({ type }: VisualizerProps) {
 }
 
 // 1. 算法：大 O 复杂度阶梯与算力对比
-// 柱长采用 log₁₀(运算次数) 等比缩放（明确标注对数刻度）：
-// 数值之间相差数十亿倍时线性刻度只能把小值压成 0 宽度，
-// 对数刻度保证"柱长差相同 = 数量级差相同"，且任何数值都不会被钳成 100%。
+// 固定对数轴：左端为 0.1，右端为所有示例中的最大值 2^64。
 function ComplexityLadderDemo() {
   const [n, setN] = useState<number>(16);
 
-  const tiers: Array<{ name: string; calc: number; color: string; logVal?: number }> = [
+  const tiers: Array<{ name: string; calc: number; color: string }> = [
     { name: "常数阶 O(1)", calc: 1, color: "#0d9488" },
-    { name: "对数阶 O(log n)", calc: Math.max(1, Math.round(Math.log2(n))), color: "#059669" },
+    { name: "对数阶 O(log n)", calc: Math.log2(n), color: "#059669" },
     { name: "线性阶 O(n)", calc: n, color: "#2563eb" },
-    { name: "线性对数阶 O(n log n)", calc: Math.round(n * Math.log2(n)), color: "#d97706" },
+    { name: "线性对数阶 O(n log n)", calc: n * Math.log2(n), color: "#d97706" },
     { name: "平方阶 O(n²)", calc: n * n, color: "#ea580c" },
-    // 2ⁿ 用 n·log₁₀2 精确求对数，n=64 也不会溢出或截断
-    { name: "指数阶 O(2ⁿ)", calc: Math.pow(2, n), color: "#e11d48", logVal: n * Math.log10(2) },
+    { name: "指数阶 O(2ⁿ)", calc: 2 ** n, color: "#e11d48" },
   ];
 
-  const formatCount = (v: number) =>
-    v < 1_000_000
-      ? v.toLocaleString("en-US")
-      : `≈10^${Math.log10(v).toFixed(1)}`;
-  const logVals = tiers.map((t) => t.logVal ?? Math.log10(Math.max(1, t.calc)));
-  const maxLog = Math.max(...logVals);
+  const formatCount = (value: number) => {
+    if (value < 1_000_000) return value.toLocaleString("en-US");
+    const [coefficient, exponent] = value.toExponential(2).split("e+");
+    return "≈" + coefficient + " × 10^" + exponent;
+  };
+  const logAxisSpan = Math.log10(2 ** 64) + 1;
 
   return (
     <div className="visualizer-card">
@@ -84,8 +81,8 @@ function ComplexityLadderDemo() {
       </div>
 
       <div className="ladder-bars">
-        {tiers.map((tier, i) => {
-          const barWidth = Math.max(2, (logVals[i] / maxLog) * 100);
+        {tiers.map((tier) => {
+          const barWidth = ((Math.log10(tier.calc) + 1) / logAxisSpan) * 100;
           return (
             <div key={tier.name} className="ladder-row">
               <span className="ladder-label">{tier.name}</span>
@@ -101,7 +98,8 @@ function ComplexityLadderDemo() {
         })}
       </div>
       <div className="visualizer-foot">
-        💡 柱长按 log₁₀(运算次数) 等比缩放——柱长差相同即数量级差相同，用于同屏对比相差数十亿倍的数值，具体次数以右侧数字为准。切换 n 观察：常数与对数阶几乎不动，平方阶稳定右移，指数阶 2ⁿ 一骑绝尘（n=64 时约 1.8×10¹⁹ 次——不是计算机"无法计算"，而是要在可感知的极长时间内才逐步完成）。这正是算法优化的决定性意义。
+        右侧用 1、log₂ n、n、n log₂ n、n²、2ⁿ 分别举例。大 O 描述增长的上界，实际操作次数还取决于实现和输入。
+        所有 n 共用一条对数轴（左端 0.1，右端 2⁶⁴），相同的长度差对应相同的倍数。将 n 从 16 加倍到 32，比较平方项与指数项各增长多少。
       </div>
     </div>
   );
@@ -154,14 +152,14 @@ function ArrayAddressingDemo() {
 
       <div className="addressing-formula">
         <span>寻址演算：</span>
-        <code>0x{baseAddress.toString(16).toUpperCase()} + ({index} × {elementSize})</code>
+        <code>0x{baseAddress.toString(16).toUpperCase()} + ({index} × {elementSize} 字节)</code>
         <ArrowRight size={14} />
         <strong className="target-addr-badge">
-          模拟地址 0x{targetAddress.toString(16).toUpperCase()} (耗时 O(1))
+          模拟地址 0x{targetAddress.toString(16).toUpperCase()} （按下标访问 O(1)）
         </strong>
       </div>
       <div className="visualizer-foot">
-        💡 核心机制：CPU 能够通过单次加法与乘法在 O(1) 常数时间内定位任何下标，这是数组成为最基础线性结构的物理根基。图中地址是便于理解的模拟示意值，并非真实物理内存地址；JVM 的实际内存布局由运行时决定。
+        Base 是第 0 个元素的模拟地址。这里每个 int 占 4 字节，相邻元素地址相差 4。在固定字长的随机访问模型中，合法下标可用常数次运算换算为偏移量。JVM 实际对象布局和一次访问的耗时由运行时与硬件决定。
       </div>
     </div>
   );
@@ -183,11 +181,11 @@ function LinkedListPointerDemo() {
     },
     {
       title: "第一步：安全挂载新节点",
-      desc: "执行 node2.next = node1.next：Node(2) 现在也指向 Node(3)。注意 Node(1) 的 next 仍未改变，链表主体依旧是 1 → 3，Node(2) 还没被接入。（若先执行 node1.next = node2 则会导致 Node(3) 丢失！）",
+      desc: "执行 node2.next = node1.next：Node(2) 现在也指向 Node(3)。注意 Node(1) 的 next 仍未改变，链表主体依旧是 1 → 3，Node(2) 还没被接入。若先改 node1.next，又没单独保存原后继，就无法从 node1 沿 next 找到 Node(3)。再把 node2.next 设为此时的 node1.next 还会让 Node(2) 指向自己。",
     },
     {
       title: "第二步：前驱节点指向新节点",
-      desc: "执行 node1.next = node2：Node(1) 的 next 改指 Node(2)，链表主体平滑接入为 1 → 2 → 3。（全过程耗时 O(1)）",
+      desc: "执行 node1.next = node2：Node(1) 的 next 改指 Node(2)，链表主体平滑接入为 1 → 2 → 3。本例已持有前驱，修改两个引用是 O(1)；若先从头按位置查找前驱，查找最坏是 O(n)。",
     },
   ];
 
@@ -215,7 +213,7 @@ function LinkedListPointerDemo() {
           >
             下一步
           </button>
-          <button type="button" className="vis-btn" onClick={() => setStep(0)}>
+          <button type="button" className="vis-btn" aria-label="重置链表插入演示" onClick={() => setStep(0)}>
             <RotateCcw size={12} />
           </button>
         </div>
@@ -265,7 +263,7 @@ function LinkedListPointerDemo() {
               {step === 0 ? "待接入" : "已挂载 · 未接入链表"}
             </span>
             <div className={`ll-node ${step === 1 ? "insert-node" : "ll-node-pending"}`}>
-              <div className="ll-val">Node(2){step === 1 ? " [新插]" : ""}</div>
+              <div className="ll-val">Node(2)</div>
               <div className="ll-pointer">next ➔ {step === 0 ? "null" : "Node(3)"}</div>
             </div>
           </div>
@@ -282,11 +280,11 @@ function LinkedListPointerDemo() {
 
 // 4. 算法：环形队列模运算（预留空位法演示）
 function CircularQueueDemo() {
-  const [capacity] = useState(6);
   const [items, setItems] = useState<Array<number | null>>([10, 20, 30, null, null, null]);
   const [front, setFront] = useState(0);
   const [rear, setRear] = useState(3);
   const [nextVal, setNextVal] = useState(40);
+  const capacity = items.length;
 
   const enqueue = () => {
     if ((rear + 1) % capacity === front) return; // 满：预留空位法判满
@@ -307,6 +305,8 @@ function CircularQueueDemo() {
 
   const isFull = (rear + 1) % capacity === front;
   const isEmpty = front === rear;
+  const size = (rear - front + capacity) % capacity;
+  const fifo = Array.from({ length: size }, (_, offset) => items[(front + offset) % capacity]);
 
   return (
     <div className="visualizer-card">
@@ -352,11 +352,11 @@ function CircularQueueDemo() {
         })}
       </div>
       <div className="visualizer-foot">
-        💡 状态：front = {front}，rear = {rear}。{isEmpty ? "【队列为空】" : ""}{" "}
-        {isFull ? "【队列已满】" : ""}。出队后 front 槽位可以循环复用，彻底消除了普通数组的“假溢出”缺陷。
-        本演示采用「预留空位法」判满（牺牲一格，{capacity} 个槽位最多存 {capacity - 1} 个元素）；
-        配套 Java 源码采用的是「size 计数法」（{capacity} 个槽位可存满 {capacity} 个元素，空队列操作抛异常而非返回 -1），
-        两者都是正确的环形队列实现，但不是同一份实现，对比时请注意区分。
+        front = {front}，rear = {rear}，当前 {size} 个元素。
+        {isEmpty ? "【队列为空】" : isFull ? "【队列已满】" : ""}
+        <div>队首 → 队尾：{fifo.length ? fifo.join(" → ") : "空"}</div>
+        front 指向下一次出队的位置，rear 指向下一次入队的位置。两者相等表示空；rear 再前进一格就碰到 front 时表示满。
+        本演示使用预留空位法，{capacity} 个槽位最多存 {capacity - 1} 个元素。Java 源码另存 size 来区分空和满，能使用全部槽位。
       </div>
     </div>
   );
@@ -401,11 +401,12 @@ function GitThreeTreesDemo() {
         </div>
       </div>
 
+      <p>在有首提交的 main 分支，README.md 原为 v1。选择步骤，观察把它改为 v2 后，同一路径在工作目录、索引和当前提交里各保存哪个版本。</p>
       <div className="three-trees-grid">
         <div className={`tree-column ${state === "working" ? "highlight-col" : ""}`}>
           <div className="tree-col-title">工作目录 (Working Dir)</div>
-          <div className="tree-col-desc">沙盒环境，物理磁盘上的真实文件</div>
-          <div className="tree-file">README.md (已修改)</div>
+          <div className="tree-col-desc">编辑器读写的文件内容</div>
+          <div className="tree-file">README.md · v2{state === "working" ? "（尚未暂存）" : "（与索引一致）"}</div>
         </div>
         <div className="tree-flow-arrow">
           <ArrowRight size={18} />
@@ -413,9 +414,9 @@ function GitThreeTreesDemo() {
         </div>
         <div className={`tree-column ${state === "staged" ? "highlight-col" : ""}`}>
           <div className="tree-col-title">暂存区 (Index / Stage)</div>
-          <div className="tree-col-desc">准备提交的快照索引，构建原子提交流</div>
+          <div className="tree-col-desc">下次普通提交将采用的版本</div>
           <div className="tree-file">
-            {state !== "working" ? "README.md (暂存中)" : "(空)"}
+            README.md · {state === "working" ? "v1（与 HEAD 一致）" : state === "staged" ? "v2（待提交）" : "v2（与 HEAD 一致）"}
           </div>
         </div>
         <div className="tree-flow-arrow">
@@ -424,11 +425,17 @@ function GitThreeTreesDemo() {
         </div>
         <div className={`tree-column ${state === "committed" ? "highlight-col" : ""}`}>
           <div className="tree-col-title">版本库 (HEAD History)</div>
-          <div className="tree-col-desc">持久化不可变快照对象库 (SHA-1/256)</div>
+          <div className="tree-col-desc">HEAD 经过 main 指向当前提交</div>
           <div className="tree-file">
-            {state === "committed" ? "Commit: a1b2c3d" : "HEAD 处于原位置"}
+            {state === "committed" ? "C1 · README.md · v2" : "C0 · README.md · v1"}
           </div>
         </div>
+      </div>
+      <div className="visualizer-foot" aria-live="polite">
+        git status --short：
+        {state === "committed"
+          ? "无输出。C1 记录索引中的 v2，工作目录和索引均与新提交一致。"
+          : <><code style={{ whiteSpace: "pre" }}>{state === "working" ? " M README.md" : "M  README.md"}</code>。第一列比较 HEAD 与索引，第二列比较索引与工作目录。</>}
       </div>
     </div>
   );
@@ -472,30 +479,16 @@ function GitMergeTreeDemo() {
             <span className="dag-line">───</span>
             <span className="dag-node">C1</span>
             <span className="dag-line">───</span>
-            <span className="dag-node highlight-node">C2 (feature / main 指针直接前移)</span>
+            <span className="dag-node highlight-node">C2 (HEAD → main，feature)</span>
           </div>
         ) : (
-          <div className="dag-split-flow">
-            <div className="dag-branch-row">
-              <span className="dag-node">C1</span>
-              <span className="dag-line">───</span>
-              <span className="dag-node">C2 (main)</span>
-              <span className="dag-line">───────┐</span>
-            </div>
-            <div className="dag-merge-target">
-              <span className="dag-node merge-commit">C4 (合并提交，含两个 Parent 指针)</span>
-            </div>
-            <div className="dag-branch-row">
-              <span className="dag-node">C1</span>
-              <span className="dag-line">───</span>
-              <span className="dag-node">C3 (feature)</span>
-              <span className="dag-line">──┘</span>
-            </div>
-          </div>
+          <pre role="img" aria-label="C1 是共同祖先，C4 合并 C2 和 C3，main 指向 C4，feature 指向 C3" style={{ overflowX: "auto", textAlign: "left" }}>
+            {["C1 ── C2 ── C4 (HEAD → main)", " └─── C3 ───┘", "      ↑", "    feature"].join("\n")}
+          </pre>
         )}
       </div>
       <div className="visualizer-foot">
-        💡 原理差异：{mergeType === "fast-forward" ? "当目标分支没有发生新的分叉分化时，Git 仅需将 main 指针直接移到最新 commit 上，无需创建新的合并对象。" : "当两分支各自分化前行时，Git 寻找共同祖先（C1）进行三方合并，并生成拥有两个父节点的独立合并提交（C4）。"}
+        💡 原理差异：{mergeType === "fast-forward" ? "合并前 main 在 C1，feature 在 C2。C1 是 C2 的祖先，快进只把 main 移到 C2，feature 也仍在 C2。" : "合并前 main 在 C2，feature 在 C3，共同祖先为 C1。在 main 合并后，C4 的第一父节点是 C2、第二父节点是 C3；main 移到 C4，feature 留在 C3。"}
       </div>
     </div>
   );

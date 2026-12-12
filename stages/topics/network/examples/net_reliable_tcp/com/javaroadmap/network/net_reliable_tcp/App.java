@@ -13,18 +13,21 @@ import java.util.Set;
 public final class App {
     private App() {}
 
-    /** 接收端状态机（简化字节流/分组序号模型 + 应用层幂等对照）。 */
+    /** 接收端状态机（只处理完整、互不重叠的数据段，不缓存乱序段，不模拟序号回绕）。 */
     static final class TcpReceiverSim {
-        private int expectedSeq = 1;
+        private int expectedSeq = 1; // 首个数据字节的相对序号
         private int rwndBytes = 128; // 接收缓冲区剩余可用窗口（流量控制）
-        private final List<Integer> deliveredToApp = new ArrayList<>();
+        private final List<Integer> deliveredStarts = new ArrayList<>();
 
         /** 返回发送端收到的累计 ACK 号（期望收到的下一个序号）。 */
         int onPacketArrive(int seq, int payloadBytes, boolean ackDroppedOnReturn) {
-            if (seq == expectedSeq) {
-                deliveredToApp.add(seq);
-                expectedSeq++;
-                rwndBytes = Math.max(0, rwndBytes - payloadBytes);
+            if (seq < 1 || payloadBytes <= 0) throw new IllegalArgumentException("序号和长度必须为正数");
+            if (seq == expectedSeq && payloadBytes > rwndBytes) {
+                System.out.println("  [接收端] 放不下整个分组，等待应用读取，剩余 rwnd=" + rwndBytes);
+            } else if (seq == expectedSeq) {
+                deliveredStarts.add(seq);
+                expectedSeq += payloadBytes;
+                rwndBytes -= payloadBytes;
                 System.out.println("  [接收端] 收到按序分组 seq=" + seq + " -> 交付应用层，剩余 rwnd=" + rwndBytes);
             } else if (seq < expectedSeq) {
                 // 关键：分组重传到达（之前可能只是 ACK 丢了），传输层识别出重复序号并丢弃，只重发累计 ACK！
@@ -41,7 +44,7 @@ public final class App {
         }
     }
 
-    /** 对比业务层：如果连接超时断开后客户端重新建链发请求，TCP 序号已重置，必须靠业务幂等键去重。 */
+    /** 单进程顺序演示。相同键对应相同请求，真实系统还需原子保存业务结果并校验请求内容。 */
     static final class IdempotentOrderService {
         private final Set<String> processedKeys = new HashSet<>();
 
@@ -65,17 +68,23 @@ public final class App {
             System.out.println("[发送端] 重传收到累计 ACK=" + retryAck);
         }
 
-        // 2. 乱序到达 seq=3（seq=2 尚未到），收到重复 ACK=2（快速重传依据：连续收到 3 个重复 ACK 即提前重传 seq=2）
-        int ackOutOfOrder = receiver.onPacketArrive(3, 32, false);
-        System.out.println("[发送端] 收到重复 ACK=" + ackOutOfOrder + "（seq=2 未被确认，仍需补发）");
+        // 2. 第 65 字节开头的段先到。接收端仍在等字节 33。单个重复 ACK 不能证明丢包。
+        int ackOutOfOrder = receiver.onPacketArrive(65, 32, false);
+        System.out.println("[发送端] 收到重复 ACK=" + ackOutOfOrder + "（还缺字节 33 开始的段）");
 
-        // 3. 补发 seq=2 到达后，累计确认推进
-        int ackSeq2 = receiver.onPacketArrive(2, 32, false);
-        System.out.println("[发送端] seq=2 补达后收到确认 ACK=" + ackSeq2 + "，当前交付序列=" + receiver.deliveredToApp);
+        // 3. 补发 seq=33 到达后，累计确认推进
+        int ackSeq2 = receiver.onPacketArrive(33, 32, false);
+        System.out.println("[发送端] seq=33 补达后收到确认 ACK=" + ackSeq2 + "，已交付段的起始序号=" + receiver.deliveredStarts);
+
+        // 本模型未缓存之前乱序到达的段。补齐后继续测试接收窗口边界。
+        receiver.onPacketArrive(65, 32, false);
+        receiver.onPacketArrive(97, 32, false);
+        int fullAck = receiver.onPacketArrive(129, 32, false);
+        System.out.println("[窗口已满] 累计 ACK=" + fullAck + "，剩余 rwnd=" + receiver.rwndBytes);
 
         // 4. TCP 可靠 != 业务安全：若应用读取超时重连发第二次下单请求，必须用业务幂等键
         IdempotentOrderService orderApi = new IdempotentOrderService();
         System.out.println("[业务请求1] " + orderApi.createOrder("req-8801", "Java实战课"));
-        System.out.println("[连接超时后重连请求2] " + orderApi.createOrder("req-8801", "Java实战课"));
+        System.out.println("[读取超时后重连请求2] " + orderApi.createOrder("req-8801", "Java实战课"));
     }
 }

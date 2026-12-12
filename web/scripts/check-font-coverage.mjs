@@ -290,6 +290,8 @@ export async function collectRequiredHan(webRoot = defaultWebRoot) {
     );
   }
   addJsonStrings(await readJson(catalogPath), catalogPath, required, webRoot);
+  const bodiesPath = resolve(webRoot, "src/generated/content-bodies.json");
+  addJsonStrings(await readJson(bodiesPath), bodiesPath, required, webRoot);
 
   for (const path of await listFiles(resolve(webRoot, "public/reference"), (path) =>
     path.endsWith(".json"),

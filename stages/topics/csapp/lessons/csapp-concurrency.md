@@ -1,6 +1,6 @@
 # 并发编程：进程、线程与共享状态
 
-> 分工路标：Java 语言层的 volatile/锁/线程池请先读主线 Stage 04（s04-visibility-volatile、s04-synchronized-mutex、s04-thread-pool）；锁的实现机制归 OSTEP 第 28-29 章。本课只讲主线与 OSTEP 都没有的硬件视角（TLP 与加速比）。
+> Stage 04 介绍 Java 锁和原子类；本节用计数示例区分并发正确性与多核加速上界。
 
 ## 1. Scenario：从一个具体问题出发
 多个线程更新同一个计数器，结果比期望少。
@@ -14,6 +14,8 @@
 ## 4. Mental Model：把机制装进一张图
 共享可变状态是风险；要么加锁保护，要么用不可变数据或消息传递。
 
+线程级并行（TLP）让独立工作可在多核重叠。若固定任务中串行比例为 s，p 核理想耗时比例是 s + (1 − s)/p，理想加速上限为其倒数。共享原子计数可能因同一缓存行争用而额外耗时；返回正确的 200000 只能验证计数结果。
+
 ## 5. Minimal Code：最小示例
 ```java
 static int plainCounter; // 共享可变状态
@@ -23,7 +25,7 @@ Thread b = new Thread(() -> { for (int i = 0; i < 100_000; i++) plainCounter++; 
 ```
 
 ## 6. Observe：先预测，再运行
-先预测两个线程同时递增 `plainCounter` 的结果，再运行源码并重复多次：普通 `int` 版本多数运行小于 200000（更新丢失），`AtomicInteger` 版本恒等于 200000。单次运行也可能恰好等于期望值，所以结论要建立在多次运行上。
+先预测两个线程的普通递增是否有结果保证。分别 start 并 join 两个线程后记录读数，重复运行。普通版本可能少算，也可能恰好为 200000；原子版本的两次十万次递增应恰为 200000。
 
 ## 7. Modify：只改一个有意义的条件
 把 `count++` 改成 `AtomicInteger.incrementAndGet()` 或 `synchronized`，比较稳定性和吞吐。

@@ -4,8 +4,8 @@ package com.javaroadmap.algo.bigo;
  * 常见时间复杂度与大 O 阶梯
  * 对应《Hello 算法》第 2 章 2.3 节
  *
- * 阶梯排列（效率从高到低）：
- * O(1) 常数阶 < O(log n) 对数阶 < O(n) 线性阶 < O(n log n) 线性对数阶 < O(n^2) 平方阶 < O(2^n) 指数阶
+ * 比较代表函数的增长速度（不预测一次运行的耗时）：
+ * 当 n 充分大时，1 < log₂(n) < n < n log₂(n) < n² < 2ⁿ。大 O 描述渐近上界。
  */
 public class App {
 
@@ -35,8 +35,8 @@ public class App {
     }
 
     // O(n^2) 平方阶：两层嵌套循环（常见于简单冒泡、选择排序）
-    public static int quadraticOrder(int n) {
-        int count = 0;
+    public static long quadraticOrder(int n) {
+        long count = 0;
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
                 count++;

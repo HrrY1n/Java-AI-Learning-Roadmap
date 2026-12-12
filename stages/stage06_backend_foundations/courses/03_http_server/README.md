@@ -17,25 +17,32 @@
 
 ## 2. 读懂分发器：Spring @GetMapping 的"素颜形态"
 
-打开 `StudentHttpServer.java`，重点看 `handleStudents`：
+打开 `StudentHttpServer.java`，从 `handleStudents` 跟进 `dispatch`。JDK 按前缀把请求交给 handler，因此 `/api/studentsXYZ` 也能进入这个 context。程序仍要检查完整路径。
 
-- `server.createContext("/api/students", this::handleStudents)`——**路由注册**：一条 context 绑定一个路径前缀。`@RequestMapping("/api/students")` 注解的本质就是这一行。
-- `exchange.getRequestURI().getPath()` + 正则 `/api/students/\d+`——**路径参数解析**。`@PathVariable int id` 的本质是这段字符串抠取 + 类型转换。
-- `Optional.ofNullable(repository.findById(id))` + 404 分支——**"查不到"不是异常而是状态码**：404 表达"资源不存在"，500 表达"服务器自己出错了"。语义混用是 REST 最常见的新手错误。
-- 兜底分支：`/api/students` 前缀下没有分支接住的请求（不支持的方法、或路径形态不匹配）→ **405 + Allow 头**；完全未知路径 → 由 JDK 默认 handler 返回 404。课 3 的 selftest 只测了 GET——405 分支留给你在练习里验证。
-- `try/catch/finally` + `exchange.close()`——**异常兜底**：任何处理异常都变 500，且绝不吞掉（响应体带上异常类名，服务器日志记完整堆栈）。Spring 的 `@RestControllerAdvice` 就是把这段兜底集中到一处。
+| 请求 | 响应 | 判断依据 |
+| --- | --- | --- |
+| GET /api/students 或 GET /api/students/1 | 200 + JSON | 集合或已存在的学生 |
+| GET /api/students/999 | 404 | 路由有效，仓库没有这个学生 |
+| GET /api/students/{id}，id 为 `abc`、`0` 或 `2147483648` | 400 | 单段参数必须是十进制、可装入 int 的正整数 |
+| GET /api/students/1/detail 或 GET /api/studentsXYZ | 404 | 路径没有对应的课程路由 |
+| POST /api/students | 405，响应头 `Allow: GET` | 路径有效，本课当前只实现 GET |
 
-## 3. JSON：手写一遍才知道 Jackson 挡了多少
+先匹配集合或单个资源路径，再校验 id 和请求方法，最后查询仓库。查询串与末尾斜杠不影响这个示例的匹配。意外的业务异常会返回统一的 500 JSON；服务器日志保留异常及堆栈。`finally` 中关闭 exchange。
 
-`toJson(Student)` 手工拼 JSON 字符串，`escape` 处理引号与反斜杠转义。姓名里带引号的学生会让手写拼接立刻现出原形——这正是课 5 中 Jackson `@RequestBody`/`@ResponseBody` 自动序列化的价值。请求方向的 JSON **解析**更繁琐（课 5 之前不做完整解析器，selftest 只走 GET）。
+## 3. JSON 字符串为什么需要转义
+
+把含换行或双引号的姓名直接拼进 JSON 会破坏字符串结构。`escape` 逐字符处理引号、反斜杠和全部 U+0000–U+001F 控制字符，普通中文按 UTF-8 输出。可以看 `StudentHttpServerTest` 中带特殊字符的姓名如何往返 HTTP。课 5 用 Jackson 处理序列化和请求体解析。
 
 ## 4. 预测运行：--selftest 的三条记录
 
+先在终端进入仓库的 `stages/stage06_backend_foundations/maven-lab/` 目录：
+
 ```bash
-./mvnw compile exec:java -Dexec.mainClass=com.javaroadmap.stage06.lab.http.StudentHttpServer -Dexec.args="--selftest"
+./mvnw compile
+java -cp target/classes com.javaroadmap.stage06.lab.http.StudentHttpServer --selftest
 ```
 
-（Windows Git Bash 下同样可用；`exec:java` 是 Maven 的 exec 插件目标，也可以 `./mvnw package` 后 `java -cp target/classes ...` 运行。）
+Windows PowerShell 将第一行换为 `.\mvnw.cmd compile`。自测在本机随机端口发送三个 GET 请求，结束后释放端口。
 
 预测以下三条输出再对照：
 
@@ -45,14 +52,15 @@ GET /api/students/1 → 200 {...}
 GET /api/students/999 → 404 {"error":"学生不存在","id":999}
 ```
 
-**修改一个条件**：把 999 那次请求改成 `/api/students/abc`——预测会发生什么？实测 **405**（不是你直觉里的 400 或 500）：路径参数正则 `\d+` 不匹配 `abc`，`parseInt` 根本没执行，GET 分支接不住它，请求落进分发兜底。这说明手写分发器把"路径参数格式错"与"方法不支持"混在同一个兜底里——语义上 `abc` 应该是 400。课 5/6 的框架映射（`MethodArgumentTypeMismatchException → 400`）正是对这类粗粒度兜底的精细化。
+**修改一个条件**：把第三次请求的 id 从 `999` 改为 `abc`，预测输出会从 404 变成什么；再试 `2147483648`。两次都应得到 400。恢复 id 后，把方法从 GET 改成 POST，观察报告的方法名与 405 状态。
 
 ## 5. 独立练习：给服务加 DELETE /api/students/{id}
 
-**任务**：在分发器里增加 DELETE 分支——存在则删除并返回 204（无响应体），不存在返回 404。
-完成条件：`--selftest` 的 report 里新增一行 `DELETE /api/students/1 → 204`，且再 GET /1 得到 404。
-提示阶梯：L1 看 GET 分支怎么写 respond（204 时 `sendResponseHeaders(status, -1)` 表示无体）；L2 repository.deleteById 已有 false 返回值可复用；L3 selftest 里删除后再 GET /api/students/1 断言 404；L4 若 405 兜底吃掉了你的 DELETE，检查分支顺序——DELETE 分支必须放在两个 GET 分支之后、405 兜底之前。
-**参考实现**：`practice/answers/REFERENCE_DELETE.md` 给出分发行与 selftest 行的参考写法（先自己写完再对照）。
+**任务**：单个资源支持 DELETE，存在则删除并返回 204（无响应体），不存在返回 404；集合仍只支持 GET。给单资源不支持的方法返回 `Allow: GET, DELETE`，集合保持 `Allow: GET`。
+
+**验收**：保留三条 GET 自测，在报告末尾新增一次 `DELETE /api/students/1` 和一次 `GET /api/students/1`。两行应依次返回 204 和 404。另向集合和单资源各发一次 POST，对比 `Allow` 响应头。
+
+**提示**：先复用路径分类与 id 校验结果，再在方法分发处区分集合和单个学生；`repository.deleteById` 返回是否删到了数据。`sendResponseHeaders(204, -1)` 表示无体。独立尝试后可对照[参考实现](../../practice/answers/REFERENCE_DELETE.md)。
 
 ## 6. 常见误区清单
 

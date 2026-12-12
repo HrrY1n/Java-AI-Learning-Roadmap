@@ -20,21 +20,22 @@ public class App {
 
     // 简化哈希表：固定桶数组 + 拉链法
     static class SimpleHashMap {
-        private final List<Pair>[] buckets;
+        private final List<List<Pair>> buckets;
 
         SimpleHashMap(int capacity) {
-            buckets = new List[capacity];
+            if (capacity <= 0) throw new IllegalArgumentException("桶数必须为正");
+            buckets = new ArrayList<>(capacity);
             for (int i = 0; i < capacity; i++) {
-                buckets[i] = new ArrayList<>();
+                buckets.add(new ArrayList<>());
             }
         }
 
         int indexFor(String key) {
-            return Math.floorMod(key.hashCode(), buckets.length);
+            return Math.floorMod(key.hashCode(), buckets.size());
         }
 
         void put(String key, int value) {
-            List<Pair> chain = buckets[indexFor(key)];
+            List<Pair> chain = buckets.get(indexFor(key));
             for (Pair p : chain) {
                 if (p.key.equals(key)) {
                     p.value = value; // 已存在则覆盖更新
@@ -45,7 +46,7 @@ public class App {
         }
 
         Integer get(String key) {
-            for (Pair p : buckets[indexFor(key)]) {
+            for (Pair p : buckets.get(indexFor(key))) {
                 if (p.key.equals(key)) return p.value;
             }
             return null;

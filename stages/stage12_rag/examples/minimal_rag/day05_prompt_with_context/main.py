@@ -1,26 +1,11 @@
-# -*- coding: utf-8 -*-
-"""Put retrieved chunks into a prompt."""
+"""用实际命中的片段拼接提示词。"""
 
-import re
+from pathlib import Path
+import sys
 
-
-def tokenize(text):
-    return re.findall(r"[A-Za-z0-9_\u4e00-\u9fff]+", text.lower())
-
-
-def score(query, chunk):
-    query_terms = set(tokenize(query))
-    chunk_terms = set(tokenize(chunk))
-    return len(query_terms & chunk_terms)
-
-
-def retrieve(query, chunks, top_k=2):
-    ranked = sorted(
-        [{"chunk": chunk, "score": score(query, chunk)} for chunk in chunks],
-        key=lambda item: item["score"],
-        reverse=True,
-    )
-    return ranked[:top_k]
+# 允许从任意工作目录直接运行本课脚本。
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from rag_text import retrieve, score, tokenize
 
 
 def build_prompt(question, contexts):

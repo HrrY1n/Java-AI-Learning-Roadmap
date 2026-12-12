@@ -12,6 +12,7 @@ public class App {
 
     // 迭代求和
     public static int sumByLoop(int n) {
+        if (n < 0 || n > 65535) throw new IllegalArgumentException("int 版本要求 0 至 65535");
         int res = 0;
         for (int i = 1; i <= n; i++) {
             res += i;
@@ -21,14 +22,16 @@ public class App {
 
     // 递归求和：终止条件（Base Case）+ 递推步骤
     public static int sumByRecursion(int n) {
+        if (n < 0 || n > 65535) throw new IllegalArgumentException("int 版本要求 0 至 65535");
         if (n <= 1) {
             return n;
         }
         return n + sumByRecursion(n - 1);
     }
 
-    // 斐波那契递归观察（树状调用展开）：指数阶，上界 O(2^n)，真值 O(φ^n)，φ≈1.618
+    // 斐波那契递归观察（树状调用展开）：指数阶，上界 O(2^n)，紧确阶 Θ(φ^n)，φ≈1.618
     public static int fib(int n) {
+        if (n < 0 || n > 46) throw new IllegalArgumentException("int 版本要求 0 至 46");
         if (n <= 0) return 0;
         if (n == 1) return 1;
         return fib(n - 1) + fib(n - 2);
@@ -44,7 +47,7 @@ public class App {
         System.out.println("递归求和(1.." + n + ")：" + recResult);
         System.out.println("斐波那契第 7 项：" + fib(7));
 
-        // 观察提示：递归必须有严谨的终止条件；Java 默认栈深度约为数千到一万层，
+        // 观察提示：递归必须有严谨的终止条件；实际可用深度取决于栈大小与每次调用的开销，
         // 递归过深会触发 StackOverflowError。
         System.out.println("调用栈特性：递归更贴近分治数学定义，但每次深入都有压栈开销。");
     }

@@ -1,15 +1,15 @@
 # 13 · 遗留问题（V2.5 · 如实声明）
 
-## 一、环境阻断（需要所有者授权才能解除）
+## 一、数据库集成的验证范围
 
-1. **MyBatis 真实 MySQL 集成测试未执行**：Docker 引擎未运行（纪律：不擅自启动 Docker Desktop）。当前验证等级 = 编译 + 解析 + 语句绑定 + `#{}` 注入静态检查（无数据库第二级验证）。解除路径与登记表见 `07_DATABASE_INTEGRATION.md`。
-2. **Stage06 真库路径**（`application-mysql.properties` + `@SpringBootTest` MySQL profile）未建：等真库环境就绪后按 07 文档手册操作，同一套契约测试复跑即可。
+1. `mybatis-lab` 默认校验绑定，在已有 MySQL 8 测试库上可显式运行 `StudentMapperMySqlIT`。已在隔离的 MySQL 8.4 上通过，执行步骤与实测结果见[数据库实验](07_DATABASE_INTEGRATION.md)。
+2. `student-api` 的 HTTP 请求由内存仓库处理。连接 MySQL 仍需要 Spring 数据源、仓库适配和真实 HTTP 契约测试。
 
 ## 二、教学范围的有意边界（非缺陷）
 
 1. 认证、日志框架配置、Docker 部署、Redis：按 consolidation/04 路线留待后续 Stage。
-2. `InMemoryStudentRepository.nextId` 非并发安全、id 复用：已在课 5 正文与 Service javadoc 如实声明；并发安全版是 Stage 04 任务 7 的实践主题。
-3. `MyBatisLabApp` 只演示"无数据库的绑定验证"——真库演示等环境就绪。
+2. 内存仓库在同一进程内同步分配 id、检查学号和保存记录。服务重启会清空数据。
+3. `MyBatisLabApp` 演示 Mapper 绑定；执行真实 SQL 使用独立的集成测试。
 4. Stage06 不配 Web 预测题/判题练习（stdout 比对判题器不适用工程任务）：练习走本地工程任务模式（06 文档）。
 
 ## 三、测试基建已知事项

@@ -34,6 +34,7 @@ public class App {
         try (Connection tx1 = DbEnv.openConnection();
              Connection reader = DbEnv.openConnection()) {
             tx1.setAutoCommit(false);
+            reader.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             reader.setAutoCommit(false);
 
             // reader 先读一次建立 REPEATABLE READ 快照
@@ -59,17 +60,23 @@ public class App {
         try (Connection tx2 = DbEnv.openConnection();
              Connection readerOldTx = DbEnv.openConnection();
              Connection readerNewTx = DbEnv.openConnection()) {
+            readerOldTx.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             readerOldTx.setAutoCommit(false);
             System.out.println("实验二开始时，老事务 readerOldTx 快照读取小明=" + readCredits(readerOldTx, 1));
 
             tx2.setAutoCommit(false);
-            transferStep(tx2, 1, -30);
-            transferStep(tx2, 2, 30);
-            tx2.commit();
+            try {
+                transferStep(tx2, 1, -30);
+                transferStep(tx2, 2, 30);
+                tx2.commit();
+            } catch (SQLException e) {
+                tx2.rollback();
+                throw e;
+            }
             System.out.println("tx2 已 commit 转账 30");
 
             // 同一个未结束的 REPEATABLE READ 事务内再次普通 SELECT（快照读），依然看到 100！
-            System.out.println("tx2 提交后，未结束的 readerOldTx（MVCC 快照读）仍看到小明=" + readCredits(readerOldTx, 1));
+            System.out.println("tx2 提交后，未结束的 readerOldTx 再次查询小明=" + readCredits(readerOldTx, 1));
             readerOldTx.commit();
 
             // 全新事务（或新快照）立刻看到提交后的最新状态 70 / 80
@@ -87,7 +94,9 @@ public class App {
                 "UPDATE lab_tx_accounts SET credits = credits + ? WHERE id = ?")) {
             ps.setInt(1, delta);
             ps.setLong(2, id);
-            ps.executeUpdate();
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException("账户不存在，无法划转，id=" + id);
+            }
         }
     }
 
@@ -95,7 +104,9 @@ public class App {
         try (PreparedStatement ps = conn.prepareStatement("SELECT credits FROM lab_tx_accounts WHERE id = ?")) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
+                if (!rs.next()) {
+                    throw new SQLException("账户不存在，id=" + id);
+                }
                 return rs.getInt(1);
             }
         }

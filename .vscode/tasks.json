@@ -1,0 +1,72 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Code-Learn · 启动学习网页",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "dev", "--", "--open"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "windows": { "command": "npm.cmd" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "Code-Learn · 验证 Java 示例",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/verify_java.sh"],
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-File", "scripts/verify_java.ps1"]
+      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Code-Learn · 验证专题 Java 示例",
+      "type": "process",
+      "command": "python3",
+      "args": ["scripts/verify_topic_java.py"],
+      "windows": { "command": "py", "args": ["-3", "scripts/verify_topic_java.py"] },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Code-Learn · 检查课程和网页",
+      "type": "shell",
+      "command": "npm",
+      "args": ["test"],
+      "windows": { "command": "npm.cmd" },
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Code-Learn · 测试后端模块",
+      "type": "shell",
+      "command": "./mvnw",
+      "windows": { "command": ".\\mvnw.cmd" },
+      "args": ["test"],
+      "options": { "cwd": "${workspaceFolder}/stages/stage06_backend_foundations/${input:backend}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Code-Learn · 验证离线 RAG",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["-B", "scripts/test_rag_examples.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "backend",
+      "type": "pickString",
+      "description": "选择 Stage 06 的 Maven 模块，默认测试无需数据库",
+      "options": ["maven-lab", "student-api", "mybatis-lab"],
+      "default": "maven-lab"
+    }
+  ]
+}

@@ -81,8 +81,23 @@ async function buildLessons(repoRoot, contentRoot, stageEntries) {
     const markdown = meta.bodyPath
       ? await readSource(repoRoot, meta.bodyPath, context)
       : "";
+    // 后端课只显示清单中指定的构建文件、映射和测试，不扫描本地配置或构建目录。
+    const moduleFiles = [];
+    if (meta.moduleFiles !== undefined) {
+      const root = codePath.split("/src/main/java/")[0];
+      if (!Array.isArray(meta.moduleFiles) || !/^stages\/stage06_backend_foundations\/(maven-lab|student-api|mybatis-lab)$/.test(root))
+        throw contentError("moduleFiles 只能登记在后端模块课程中", context);
+      for (const relative of meta.moduleFiles) {
+        if (typeof relative !== "string" ||
+            !/^(?:pom\.xml|src\/test\/java\/(?:\w+\/)*\w+\.java|src\/main\/resources\/(?:\w+\/)*[\w-]+\.xml)$/.test(relative))
+          throw contentError("不支持的模块文件路径", context);
+        const file = path.posix.join(root, relative);
+        moduleFiles.push({ path: file, code: await readSource(repoRoot, file, context) });
+      }
+    }
     lessons.push({
       id: meta.id,
+      ...(moduleFiles.length ? { moduleFiles } : {}),
       kind: meta.kind,
       stageId: meta.stageId,
       moduleId: meta.moduleId,
@@ -384,8 +399,9 @@ async function buildPredictionsAndModifications(
           id,
           title: section.title.replace(/^(?:S\d{2})?[AB]\d+\s*/, ""),
           sourcePath: manifest.statementSource,
+          answerPath: manifest.answerSource,
           code,
-          prompt: body.replace(/```java\n[\s\S]*?```\n?/, "").trim(),
+          prompt: body.replace(/```java\n[\s\S]*?```\n?/g, "").trim(),
           answer: textBlocks[0],
           explanation,
           lessonIds: config.lessonIds ?? [],
@@ -720,6 +736,93 @@ async function buildTopicModules(repoRoot, contentRoot, topics) {
   }
 }
 
+// 只打包课程明确登记的文件。同目录里可能还有读者自己写的 Java 草稿。
+async function attachAlgorithmSources(repoRoot, topic) {
+  const lessons = topic.modules.flatMap((module) => module.lessons)
+    .filter((lesson) => lesson.status === "published");
+  const normalize = (text) => text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+  const published = new Set();
+  for (const lesson of lessons) {
+    const context = { topic: topic.id, lesson: lesson.id };
+    const { codePath, packageName, className } = lesson;
+    const match = /^stages\/topics\/algorithms\/([\w-]+)\//.exec(codePath);
+    if (!match || !/^com\.javaroadmap\.algo(?:\.\w+)+$/.test(packageName))
+      throw contentError("算法示例目录或包名不正确", context);
+    const dir = `${match[0]}${packageName.replaceAll(".", "/")}`;
+    async function loadFile(file, name, embedded, label) {
+      if (!/^\w+$/.test(name) || file !== `${dir}/${name}.java` || published.has(file))
+        throw contentError("算法源码路径不正确或重复", { ...context, file });
+      published.add(file);
+      const code = await readSource(repoRoot, file, context);
+      const identity = javaIdentity(code, file);
+      if (identity.packageName !== packageName || identity.className !== name ||
+          typeof embedded !== "string" || normalize(embedded) !== normalize(code))
+        throw contentError(`算法${label}源码与仓库文件不一致`, { ...context, file });
+      return { path: file, ...identity, code };
+    }
+    lesson.code = (await loadFile(codePath, className, lesson.code, "主")).code;
+    const dependencies = [];
+    for (const extra of lesson.codeFiles ?? []) {
+      if (extra.packageName !== packageName)
+        throw contentError("算法辅助类与主类必须同包", { ...context, file: extra.path });
+      dependencies.push(await loadFile(extra.path, extra.className, extra.code, "辅助"));
+    }
+    lesson.codeFiles = dependencies;
+  }
+}
+
+// JSON.parse 默认允许重复键并静默保留最后一项。逐个扫描结构符号和完整的 JSON
+// 字符串，只检查根对象的题目 ID，避免把题干里的标点和选项内容当作键。
+function topicCheckMap(raw, file) {
+  let checks;
+  try {
+    checks = JSON.parse(raw);
+  } catch (error) {
+    throw contentError(`专题题库 JSON 解析失败：${error.message}`, { file });
+  }
+  if (!checks || typeof checks !== "object" || Array.isArray(checks))
+    throw contentError("专题题库必须是按课程 ID 索引的对象", { file });
+  let depth = 0;
+  const keys = new Set();
+  for (const token of raw.matchAll(/("(?:\\.|[^"\\])*")(\s*:)?|([{}\[\]])/g)) {
+    if (token[3]) depth += "{[".includes(token[3]) ? 1 : -1;
+    else if (depth === 1 && token[2]) {
+      const key = JSON.parse(token[1]);
+      if (keys.has(key)) throw contentError("同一专题小节重复登记检查题", { file, lesson: key });
+      keys.add(key);
+    }
+  }
+  return checks;
+}
+
+export async function attachTopicChecks(contentRoot, topics) {
+  const files = new Set(await listJsonFiles(contentRoot, "topic-checks"));
+  for (const topic of topics) {
+    const lessons = (topic.modules ?? []).flatMap((module) => module.lessons ?? [])
+      .filter((lesson) => lesson.status === "published");
+    const filename = `${topic.id}.json`;
+    if (!lessons.length && !files.has(filename)) continue;
+    if (!files.delete(filename)) throw contentError("已发布专题缺少检查题文件", { topic: topic.id });
+    const file = `topic-checks/${filename}`;
+    const checks = topicCheckMap(await readSource(contentRoot, file), file);
+    const remaining = new Set(Object.keys(checks));
+    for (const lesson of lessons) {
+      const context = { file, lesson: lesson.id };
+      if (!remaining.delete(lesson.id)) throw contentError("专题小节缺少独立检查题或 ID 重复", context);
+      const check = checks[lesson.id];
+      const text = (value) => typeof value === "string" && value.trim().length > 0;
+      if (!check || !["question", "hint", "why", "transfer"].every((field) => text(check[field])) ||
+          !Array.isArray(check.choices) || check.choices.length !== 3 || !check.choices.every(text) ||
+          new Set(check.choices.map((option) => option.trim())).size !== 3 ||
+          !Number.isInteger(check.answer) || check.answer < 0 || check.answer >= 3)
+        throw contentError("专题检查题需要题干、三个不同选项、0–2 的整数答案、提示、解析及迁移任务", context);
+      lesson.check = check;
+    }
+    if (remaining.size) throw contentError("检查题未绑定到本专题已发布小节", { file, lesson: [...remaining].join(", ") });
+  }
+  if (files.size) throw contentError("检查题文件指向未知专题", { file: [...files].join(", ") });
+}
+
 /* ---------- Catalog 组装 ---------- */
 
 // 从内容清单与仓库权威文档组装只读 Catalog；本函数不写磁盘，
@@ -752,6 +855,9 @@ export async function buildCatalog({
     if (error.code !== "ENOENT") throw error;
   }
   await buildTopicModules(repoRoot, contentRoot, topics);
+  const algorithmTopic = topics.find((topic) => topic.id === "topic-algo");
+  if (algorithmTopic) await attachAlgorithmSources(repoRoot, algorithmTopic);
+  await attachTopicChecks(contentRoot, topics);
   let onJavaLinks = [];
   try {
     const rawOnJava = await readJson(contentRoot, "on_java_mapping.json");
@@ -820,6 +926,7 @@ export async function buildCatalog({
   const referenceSources = [
     ...new Set([
       ...exercises.flatMap((exercise) => exercise.referencePaths),
+      ...predictions.map((prediction) => prediction.answerPath),
       // 发布边界：只有正式发布 Stage 的参考文档/参考目录进入公开 Catalog
       ...stageEntries
         .filter((stage) => stage.contentState === "published")

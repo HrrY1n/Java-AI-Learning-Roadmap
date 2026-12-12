@@ -11,7 +11,7 @@
 4. [Spring Boot 入门](courses/04_spring_boot/README.md) — IoC/构造器注入/自动配置
 5. [REST API 实战](courses/05_rest_crud/README.md) — 学生资源完整契约 + 契约测试
 6. [参数校验与异常处理](courses/06_validation_errors/README.md) — 双保险 + 状态码语义表
-7. [MyBatis 数据访问](courses/07_mybatis_mapper/README.md) — SQL 可见性延续（真库接入状态见根目录 07 文档）
+7. [MyBatis 数据访问](courses/07_mybatis_mapper/README.md) — SQL 可见性延续（可选真库实验）
 
 ## 工程与运行
 
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | maven-lab/ | 课 1–3：Maven/JUnit/原生 HTTP | ./mvnw test；HTTP selftest 见课 3 |
 | student-api/ | 课 4–6：Spring Boot + REST API | ./mvnw spring-boot:run；契约测试 ./mvnw test |
-| mybatis-lab/ | 课 7：Mapper + 无数据库绑定验证 | ./mvnw test（真库接入见 docs/overhaul-v2.5/07） |
+| mybatis-lab/ | 课 7：Mapper 绑定与可选 MySQL 实验 | `./mvnw test`；真库命令见[课 7 实验说明](../../docs/overhaul-v2.5/07_DATABASE_INTEGRATION.md) |
 
 三个工程都自带 Maven Wrapper（自动下载官方 Maven 3.9.9），无需预装 Maven；JDK 21+ 即可。
 
@@ -32,5 +32,5 @@
 ## 证据期望
 
 - 每个工程 `./mvnw test` 全绿是 Stage 06 的基本证据；
-- student-api 的 14 条测试（其中 7 条走真实 HTTP 的契约测试）即 REST 行为的验收标准；
+- student-api 包含服务层用例和 7 条真实 HTTP 契约测试，覆盖并发创建、唯一学号、校验与错误响应；
 - 学完的标志不是"读完"，而是 8 个独立任务在你的副本里红→绿可复现。

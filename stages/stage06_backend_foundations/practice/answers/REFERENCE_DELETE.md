@@ -2,30 +2,35 @@
 
 > 用途：完成自己的实现并验证后对照。先自己写——直接抄会失去本练习的全部价值。
 
-## 分发器新增分支（插入位置：GET 单个分支之后、405 兜底之前）
+## 在单资源路径上分发 DELETE
+
+进入 `dispatch` 的方法判断时，`collection` 已区分集合和单个学生，单资源的 id 也已通过校验。在 `String method = exchange.getRequestMethod();` 之后、现有 GET 方法检查之前加入以下分支：
 
 ```java
-if ("DELETE".equals(method) && path.matches("/api/students/\\d+")) {
-    int id = Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
+if (!collection && "DELETE".equals(method)) {
     if (repository.deleteById(id)) {
-        // 204 No Content：成功且无响应体——sendResponseHeaders 的第二个参数传 -1 表示无体
         exchange.sendResponseHeaders(204, -1);
-        return;
+    } else {
+        respond(exchange, 404, "{\"error\":\"学生不存在\",\"id\":" + id + "}");
     }
-    respond(exchange, 404, "{\"error\":\"学生不存在\",\"id\":" + id + "}");
     return;
 }
 ```
 
-## selftest 新增两行（放在 GET 999 之后）
+在原来的 405 分支，把设置 `Allow` 的一行换为：
 
 ```java
-report.add(request(client, port, "/api/students/1", "DELETE"));   // → 204
-report.add(request(client, port, "/api/students/1", "GET"));      // → 404（删除后再查）
+exchange.getResponseHeaders().set("Allow", collection ? "GET" : "GET, DELETE");
 ```
 
-其中 `request` 方法当前固定拼 `GET` 前缀——把方法名作为参数传入（或把返回行改为
-`method + " " + path + " → " + ...`）。
+## 扩充 selftest
+
+保留三条 GET，并在 GET 999 后追加两次请求。`report` 是 StringBuilder，`request` 会按传入的方法发送请求并打印同一方法名。
+
+```java
+report.append(request(client, port, "/api/students/1", "DELETE"));
+report.append(request(client, port, "/api/students/1", "GET"));
+```
 
 ## 预期 selftest 输出（新增两行）
 
@@ -38,6 +43,6 @@ GET /api/students/1 → 404 {"error":"学生不存在","id":1}
 
 | 手写版本 | Spring 版 |
 | --- | --- |
-| `"DELETE".equals(method) && path.matches(...)` | `@DeleteMapping("/api/students/{id}")` |
+| `"DELETE".equals(method) && !collection` | `@DeleteMapping("/api/students/{id}")` |
 | `sendResponseHeaders(204, -1)` | `ResponseEntity.noContent().build()` |
 | 404 手工分支 | `StudentNotFoundException` → `@ExceptionHandler` → 404 |

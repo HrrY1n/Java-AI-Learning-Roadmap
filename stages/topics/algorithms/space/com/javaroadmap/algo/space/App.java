@@ -17,18 +17,19 @@ public class App {
 
     // 辅助空间 O(1)
     public static int constantSpace(int[] arr) {
-        int maxVal = Integer.MIN_VALUE;
+        if (arr.length == 0) throw new IllegalArgumentException("空数组没有最大值");
+        int maxVal = arr[0];
         for (int v : arr) {
             if (v > maxVal) maxVal = v;
         }
         return maxVal;
     }
 
-    // 辅助空间 O(n)：堆中动态创建大小为 n 的数组
+    // 返回的数组占 O(n) 输出空间，除此之外的辅助空间为 O(1)
     public static int[] linearSpace(int n) {
         int[] buffer = new int[n];
         for (int i = 0; i < n; i++) {
-            buffer[i] = i * i;
+            buffer[i] = Math.multiplyExact(i, i);
         }
         return buffer;
     }
@@ -49,7 +50,7 @@ public class App {
         System.out.println("O(n) 堆空间数组长度：" + squares.length);
 
         recursiveStack(10);
-        System.out.println("O(n) 递归调用深度已达 10 层并安全返回");
+        System.out.println("从 10 到 0，递归调用 10 次，含基线最多有 11 个 recursiveStack 调用尚未返回。");
 
         System.out.println("空间优化准则：能原地（In-place）修改的尽量避免开辟新容器。");
     }

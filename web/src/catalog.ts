@@ -29,6 +29,14 @@ export function sourceHref(href: string, sourcePath: string): string {
         item.codePath.slice(0, item.codePath.indexOf("/com/") + 1),
   );
   if (lesson) return `#/lesson/${lesson.id}`;
+  for (const topic of catalog.topics) {
+    for (const module of topic.modules) {
+      const entry = module.lessons.find((item) =>
+        item.status === "published" && (item.sourcePath === path || item.codePath === path),
+      );
+      if (entry) return `#/topic/${topic.id}/${entry.id}`;
+    }
+  }
   // 优先按 catalog 数据路由；末尾兜底仅兼容尚未登记到 catalog 的历史练习文档。
   const exercise = catalog.exercises.find((item) => item.sourcePath === path);
   if (exercise) return `#/lab/${exercise.id}`;

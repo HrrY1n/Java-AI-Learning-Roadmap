@@ -54,6 +54,7 @@ const STORE_NAME = "learning";
 const STATE_KEY = "snapshot";
 const REVISION_KEY = "revision";
 const MAX_ITEMS = 500;
+const MAX_BACKUP_BYTES = 10_000_000;
 const BAD_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 let loadedRevision: string | null | undefined;
 
@@ -378,14 +379,29 @@ export function validateBackup(input: unknown): LearningState {
       date(item, "查看时间"),
     ),
   };
-  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > 10_000_000)
+  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > MAX_BACKUP_BYTES)
     invalid("备份超过 10 MB，请分别保留原始文件");
   return state;
 }
 
 // 导出前复验状态，确保生成的备份本身也是可再次导入的合法快照。
 export function exportBackup(state: LearningState): string {
-  return JSON.stringify(validateBackup(state), null, 2);
+  const snapshot = validateBackup(state);
+  const pretty = JSON.stringify(snapshot, null, 2);
+  return new TextEncoder().encode(pretty).byteLength <= MAX_BACKUP_BYTES
+    ? pretty
+    : JSON.stringify(snapshot);
+}
+
+export async function readBackupFile(file: Blob): Promise<LearningState> {
+  // 旧版在校验 10 MB 后才添加双空格缩进。只给这种历史导出留出有界余量。
+  const tooLarge = "备份文件超过 10 MB，已拒绝导入。";
+  if (file.size > 2 * MAX_BACKUP_BYTES) throw new Error(tooLarge);
+  const raw = await file.text();
+  const snapshot = validateBackup(JSON.parse(raw));
+  if (file.size > MAX_BACKUP_BYTES && raw !== JSON.stringify(snapshot, null, 2))
+    throw new Error(tooLarge);
+  return snapshot;
 }
 
 function mergeDated<T extends Dated>(

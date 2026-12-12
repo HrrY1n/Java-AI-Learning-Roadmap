@@ -23,7 +23,7 @@
     },
     {
       "label": "修改一个条件",
-      "body": "注释掉 StudentApiControllerTest 里的 repository.clear()——预测哪条测试会先红？（id 断言：expected /api/students/1 but was /api/students/3。）这是 Spring 单例 Bean 状态跨测试泄漏的现场，也是 @BeforeEach 重置存在的理由。改回。"
+      "body": "在副本里临时注释掉 StudentApiControllerTest 的 repository.clear()，分别单跑一条测试与运行整个类。记录初始数据、ID 和执行次序，观察共享状态怎样影响测试。失败顺序并不固定。恢复隔离后重跑。"
     },
     {
       "label": "独立练习",
@@ -31,9 +31,13 @@
     },
     {
       "label": "项目迁移",
-      "body": "课 6 把校验失败与异常映射讲透；课 7 换掉 Repository 的背后，Controller/Service/DTO/契约测试一行不改——本课钉死的契约测试是那次\"零改动换存储\"的验收工具。"
+      "body": "课 6 处理校验失败和异常映射。课 7 单独练习 Mapper，现有 HTTP 服务仍使用内存。思考如果要换成数据库仓库，除已有契约测试外，还需要怎样检验并发、回滚与重启后的数据？"
     }
   ],
   "bodyPath": "stages/stage06_backend_foundations/courses/05_rest_crud/README.md",
-  "codeDirectory": "stages/stage06_backend_foundations/student-api/src/main/java/com/javaroadmap/stage06/api"
+  "codeDirectory": "stages/stage06_backend_foundations/student-api/src/main/java/com/javaroadmap/stage06/api",
+  "moduleFiles": [
+    "src/test/java/com/javaroadmap/stage06/api/web/StudentApiControllerTest.java",
+    "src/test/java/com/javaroadmap/stage06/api/student/StudentServiceTest.java"
+  ]
 }

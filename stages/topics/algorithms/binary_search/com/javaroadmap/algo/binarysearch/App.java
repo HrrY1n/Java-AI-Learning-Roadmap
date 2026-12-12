@@ -37,6 +37,6 @@ public class App {
         System.out.println("查找 4 的结果（不存在）：" + binarySearch(sorted, 4));
         System.out.println("4 的插入点下标：" + searchInsertPoint(sorted, 4));
         System.out.println("12 的插入点下标：" + searchInsertPoint(sorted, 12));
-        System.out.println("边界提醒：二分只适用于有序数组，mid 必须用 lo+(hi-lo)/2 防止整型溢出。");
+        System.out.println("边界提醒：本例要求非降序数组。非负下标用 lo+(hi-lo)/2 求中点可避免两端相加溢出。");
     }
 }

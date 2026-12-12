@@ -5,11 +5,12 @@
 ## 任务 1：给演进项目补充“按姓名模糊搜索 + 分数区间过滤”（防注入与索引意识）
 
 在 `my_practices/` 复制 `existing_course/src/main/java/com/javaroadmap/stage05/student/` 全部文件并修改包名后：
-1. 在 `StudentRepository` 与 `JdbcStudentRepository` 增加：
+1. 先在练习副本的 `JdbcStudentRepository` 增加以下方法。如果同时把它加进共享接口 `StudentRepository`，记得让内存与文件实现也履行新契约：
    `List<Student> search(String namePrefix, int minScore, int maxScore);`
 2. 实现要求：
    - 必须使用 `PreparedStatement` + `?` 参数绑定（`LIKE ?` 绑定 `namePrefix + "%"`），绝不允许拼字符串；
-   - 注意 `namePrefix + "%"`（前缀匹配）能利用索引，而 `"%" + namePrefix + "%"` 会使 B+ 树索引失效；
+   - `evo_students` 预设了主键和学号唯一索引。测试姓名前缀匹配时，可以自行给 `name` 建索引，用 `EXPLAIN` 比较建索引前后的计划。固定的非空前缀有机会用于索引范围查找，开头的通配符会失去这个范围边界。
+   - 本题可先使用不含 `%` 或 `_` 的姓名前缀。若要求字面匹配这两个字符，还要按 `LIKE` 规则转义；参数绑定本身会保留通配符语义。
    - 校验 `minScore > maxScore` 时直接抛出 `IllegalArgumentException`，不浪费一次无意义查库。
 3. **渐进提示（卡住才看）**：
    - L1：用 `LIKE ?` 占位，把 `%` 拼在 `setString(1, prefix + "%")` 的 Java 参数值里，而不是写在 SQL 模板里 `LIKE '?%'`。
@@ -27,4 +28,6 @@
 
 ## 任务 3：索引失效改造与 `EXPLAIN` 验证
 
-在测试库运行 `sql/03_indexes_bench.sql` 建表并灌入至少 500 条数据，先执行并记录 `EXPLAIN SELECT id, username FROM lab_index_bench WHERE score + 5 >= 95;` 的输出，再自己建合适的索引并把条件改写为列独立在左侧，确认 `type` 从 `ALL` 优化为 `range`、`rows` 显著下降。
+第 4 课 `App.java` 会准备 500 行实验数据，结束时删除 `lab_index_bench`。在练习副本中，把追加的 `printExplain` 调用放在第 5 组之后、末尾的 `DROP TABLE` 之前。若选择手工建表，`sql/03_indexes_bench.sql` 只创建空表，需要自行填入样本。
+
+首先记录 `SELECT id, username FROM lab_index_bench WHERE score + 5 >= 95` 的执行计划。建一个以 `score` 为首列的索引，改写成等价的范围条件，再次记录 `type`、`key` 与估算的 `rows`。结合数据分布解释优化器选择了哪条路径，并验证两种条件选出的记录相同。

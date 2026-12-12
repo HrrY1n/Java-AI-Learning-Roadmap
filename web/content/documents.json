@@ -2,6 +2,14 @@
   "$comment": "只读文档视图清单：id 稳定（参与 Hash 路由），sourcePath 为仓库相对路径的权威 Markdown。",
   "documents": [
     {
+      "id": "ai-learning",
+      "sourcePath": "docs/AI时代如何学编程.md"
+    },
+    {
+      "id": "database-lab",
+      "sourcePath": "docs/overhaul-v2.5/07_DATABASE_INTEGRATION.md"
+    },
+    {
       "id": "execution-plan",
       "sourcePath": "public-plan.md"
     },

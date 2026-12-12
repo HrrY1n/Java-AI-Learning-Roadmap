@@ -8,7 +8,7 @@ import java.util.List;
  * 对应《On Java 8》第 19 章（类型信息）。
  *
  * Shape、Circle、Square 是同包的顶层类（一个文件可含多个非 public 顶层类），
- * 这样反射 Class.forName 才能用简单的类名找到它们。
+ * Class.forName 使用含包名的二进制名称加载 Square；创建对象还需要调用构造器。
  */
 class Shape {
     double area() {

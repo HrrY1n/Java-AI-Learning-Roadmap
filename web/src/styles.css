@@ -1188,6 +1188,35 @@ details[open] > summary > svg:last-child {
   margin: 0;
   border-radius: 0 0 7px 7px;
 }
+.module-sources {
+  margin: 28px 0;
+}
+.module-sources h2 {
+  font-size: 18px;
+  margin-bottom: 14px;
+}
+.module-sources details {
+  border-top: 1px solid var(--line);
+}
+.module-sources summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  font: 13px/1.65 var(--mono);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.module-sources summary svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.module-sources summary svg:last-child {
+  margin-left: auto;
+}
+.module-sources details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
 .run-instructions {
   border: 1px solid var(--line);
   padding: 0 17px;

@@ -21,11 +21,11 @@
     },
     {
       "label": "预测运行",
-      "body": "重点预测实验二：tx2 已经 commit 提交了转账，为什么老事务 readerOldTx 再次查询小明余额时依然打印 100 而不是 70？运行双连接实验核对。"
+      "body": "实验二使用写入连接 tx2、读连接 readerOldTx 和 readerNewTx。记录 readerOldTx 在转账提交前后的两次普通查询，再和 readerNewTx 的余额对比。哪个读取时点决定老事务看到的数据？"
     },
     {
       "label": "修改一个条件",
-      "body": "在 App.java 的实验一里把 catch 中的 tx1.rollback() 注释掉再跑（或再开连接查询），体会没有回滚时异常与状态撕裂的风险；再把 readerOldTx 改成 READ_COMMITTED 级别对比输出变化。"
+      "body": "保留实验一的 rollback，在 catch 中用同一连接 tx1 分别于回滚前后调用 readCredits(tx1, 1)，记录扣款是否仍然可见。实验二只把 readerOldTx 的隔离级别改为 Connection.TRANSACTION_READ_COMMITTED，在相同数据下重新比较两次查询。"
     },
     {
       "label": "独立练习",

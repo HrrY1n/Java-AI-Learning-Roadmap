@@ -1,0 +1,230 @@
+{
+  "git-intro-basics": {
+    "question": "刚在空目录运行 git init -b main，哪组结果成立？",
+    "choices": [
+      "HEAD 能给出分支名，但还解析不出提交",
+      "HEAD 已指向自动生成的空提交",
+      "main 有一个提交，暂存区也有一个提交"
+    ],
+    "answer": 0,
+    "hint": "分开观察分支名和分支指向的对象。",
+    "why": "HEAD 可以先指向尚未建立的 refs/heads/main。首次提交才为这个名字建立提交引用，空仓库也没有一笔隐含的初始化提交。",
+    "transfer": "在两个全新目录分别于首次提交前后运行 git symbolic-ref --short HEAD 与 git rev-parse --verify HEAD，记下退出状态。"
+  },
+  "git-record-changes": {
+    "question": "新文件保存为 A，执行 git add，再把工作区同一文件改为 B，立即普通 commit 会记录什么？",
+    "choices": [
+      "B，提交时会重新扫描磁盘",
+      "A，B 相对新提交仍是未暂存改动",
+      "A 和 B 分别成为两笔提交"
+    ],
+    "answer": 1,
+    "hint": "想一下哪一步读入了文件内容。",
+    "why": "add 当时登记 A。普通 commit 使用索引构建树，工作区后写入的 B 需再次 add 才会进入下一提交。",
+    "transfer": "新建 README.md，写入并暂存第一段文字，再改写为第二段。普通提交后对照 git show HEAD:README.md、git diff 与 git status --short。"
+  },
+  "git-ignore-basics": {
+    "question": "根目录有 out/ 和 !out/keep.log 两条忽略规则。想保留未跟踪的 keep.log，应该怎样改？",
+    "choices": [
+      "把 !out/keep.log 再写两遍",
+      "把例外写进已被忽略的 out/.gitignore",
+      "把第一条改成 /out/*，下一行保留 !/out/keep.log"
+    ],
+    "answer": 2,
+    "hint": "Git 需要先能遍历父目录，才会判断子文件。",
+    "why": "忽略整个 out/ 会跳过目录遍历。只忽略其子项后，后一条例外才能把 keep.log 放回候选文件。已跟踪文件另按索引状态处理。",
+    "transfer": "在临时仓库建 out/keep.log 和 out/debug.log，对照两套规则下 git status --short --untracked-files=all 的输出。"
+  },
+  "git-history-diff": {
+    "question": "已提交的配置被改成蓝色并暂存，随后工作区又改成绿色。哪条命令只显示蓝色到绿色的变化？",
+    "choices": [
+      "git diff -- config.txt",
+      "git diff --staged -- config.txt",
+      "git log -- config.txt"
+    ],
+    "answer": 0,
+    "hint": "选择比较的两个端点。",
+    "why": "默认 diff 从索引比到工作区。--staged 比较 HEAD 和索引，log 查询已提交历史。这三条命令均不改变文件状态。",
+    "transfer": "临时仓库里已有提交过的 config.txt。先改一行并暂存，再在工作区多改一行，另建未跟踪的 local.txt。对照两种 diff 和 git status --short，分别记录它们能看到哪部分。"
+  },
+  "git-branch-create-merge": {
+    "question": "main 在 A，feature 从 A 只新增一笔提交 B，main 无其他提交。在 main 执行 git merge --ff-only feature 的结果？",
+    "choices": [
+      "拒绝，因为两分支名字不同",
+      "main 指向 B，B 的父提交保持 A",
+      "生成一个父节点为 A 与 B 的提交 C"
+    ],
+    "answer": 1,
+    "hint": "查看 main 的旧提交是否为 feature 的祖先。",
+    "why": "A 已在 B 的祖先链上，快进只需移动 main 引用。双方各有独有提交时 --ff-only 才会因无法快进而拒绝。",
+    "transfer": "分别制造仅 feature 向前与双方都向前两种情况，比较命令退出状态和 git log --graph --oneline --all。"
+  },
+  "git-worktree": {
+    "question": "同一仓库的 main 与 repair 分别检出到两个 worktree。在 repair 目录执行 git add 后，哪个状态共享？",
+    "choices": [
+      "main 的索引立刻含同一暂存修改",
+      "两个目录的 HEAD 都切换到 repair",
+      "提交对象和分支引用共享，两个目录各有自己的索引"
+    ],
+    "answer": 2,
+    "hint": "区分仓库公共数据和一次检出的状态。",
+    "why": "worktree 共用对象库和大部分引用。每个目录有各自的工作文件、HEAD 和索引，暂存动作只改变当前工作区的索引。",
+    "transfer": "在新建的临时 worktree 只暂存一个文件，从两个目录运行 git status --short，再比较 git branch --list。"
+  },
+  "git-remote-collab": {
+    "question": "你在本地克隆的 main 分支，协作者已向 origin 的 main 分支推送新提交。你只想查看远端新增提交，暂时保留当前分支和工作文件，应执行什么？",
+    "choices": [
+      "git fetch origin，再看 git log HEAD..origin/main",
+      "git merge origin/main，再看 git status",
+      "git pull --rebase origin main"
+    ],
+    "answer": 0,
+    "hint": "远程跟踪引用能在当前分支之外独立更新。",
+    "why": "普通克隆中 fetch 按 refspec 更新 origin/main。merge 或 pull 会尝试整合到当前分支，可能移动 HEAD 或改变工作文件。",
+    "transfer": "用空临时目录中的裸仓库和两个克隆，比较一端 fetch 前后的 git rev-parse HEAD 与 git rev-parse origin/main。"
+  },
+  "git-merge-conflict": {
+    "question": "两个分支修改 ideas.md 的同一行，普通 merge 发生内容冲突。手改好文件但还没 git add，哪条命令可看到索引里的多个版本？",
+    "choices": [
+      "git remote -v",
+      "git ls-files -u -- ideas.md",
+      "git branch -vv"
+    ],
+    "answer": 1,
+    "hint": "需要检查的是同一路径的索引阶段。",
+    "why": "在普通双边内容冲突中，索引的阶段 1、2、3 分别保留祖先、当前侧和合入侧。add 用解决后的阶段 0 条目替换它们；它不会判断业务内容是否正确。",
+    "transfer": "制造同一行的冲突，比较手动修改后、git add 后的 git ls-files -u 与 git ls-files --stage。完成合并提交后，用 git rev-list --parents -n 1 HEAD 检查其父提交。"
+  },
+  "git-undo-recover": {
+    "question": "一个跟踪文件的 HEAD、索引、工作区依次是 A、B、C。git restore -- note.txt 后三处是什么？",
+    "choices": [
+      "A、A、A",
+      "A、A、C",
+      "A、B、B"
+    ],
+    "answer": 2,
+    "hint": "只指定路径且未给 --staged 或 --source。",
+    "why": "普通 restore 默认从索引重建工作文件，HEAD 与索引不动。restore --staged 则默认从 HEAD 恢复索引，并保留工作区。",
+    "transfer": "在新仓库依次制造 A、B、C，分别用 git show HEAD:note.txt、git show :note.txt 和编辑器核对两种 restore。"
+  },
+  "git-stash": {
+    "question": "把两个文件的修改 stash，之后在目标分支提交同一行的不同改法。pop 冲突时应该先做什么？",
+    "choices": [
+      "检查 git status 和 git stash list，核对已应用部分及冲突",
+      "立即再 pop 一次，以便撤销上一轮",
+      "直接 drop 最新条目，因为 pop 一定保留完整备份"
+    ],
+    "answer": 0,
+    "hint": "区分应用改动的结果和删除 stash 条目的条件。",
+    "why": "发生合并冲突时，部分文件可能已写入工作区，stash 条目仍保留。重复 pop 不是撤销，过早 drop 会丢掉可用于核对的记录。",
+    "transfer": "在临时仓库用两个文件复现 pop 冲突，写下无冲突文件和冲突文件各自状态，再比较 stash list。"
+  },
+  "git-tag": {
+    "question": "同一提交分别打了轻量标签 demo 和附注标签 release。git cat-file -t release 和 git cat-file -t demo 会依次输出？",
+    "choices": [
+      "commit、tag",
+      "tag、commit",
+      "tree、blob"
+    ],
+    "answer": 1,
+    "hint": "看引用直接指向的对象类型。",
+    "why": "附注标签引用独立的 tag 对象，轻量标签在本例直接指向 commit。可用 git rev-parse \"release^{commit}\" 取出附注标签所指提交。",
+    "transfer": "在临时仓库给同一提交打两个不同类型的标签，比较各自的对象 ID、对象类型与解引用后的提交 ID。"
+  },
+  "git-interactive-staging": {
+    "question": "一个已跟踪文件有两个相邻改动，git add -p 只给一个 hunk 且没有 s。怎样只提交第一处？",
+    "choices": [
+      "选 y 后直接 commit，Git 会按行拆成两笔",
+      "先选 n 再用 git add 文件，Git 会只收第一处",
+      "先单独保留第一处并暂存，再恢复第二处工作修改，提交前检查两种 diff"
+    ],
+    "answer": 2,
+    "hint": "是否能拆成更小块取决于补丁中间有没有足够的分界。",
+    "why": "Git 无法把任意相邻编辑自动拆开。可先保存改动副本，再分两次编辑与暂存；熟悉补丁时也可用 e。整文件 add 会收录两处。",
+    "transfer": "用相隔 13 行和紧邻的两组修改分别尝试 git add -p，比较可选动作、git diff --staged 与 git diff。"
+  },
+  "git-rebase-cherry-pick": {
+    "question": "维护分支只需 feature 中的一笔兼容性修复，其余新功能不应进入发布版本。合适的起点是？",
+    "choices": [
+      "在维护分支 cherry-pick 修复提交，再检查依赖与测试",
+      "在 feature 上 merge 维护分支，然后直接发布",
+      "把维护分支 rebase 到整个 feature 顶端"
+    ],
+    "answer": 0,
+    "hint": "判断目标是整个分支的祖先链，还是单个提交的差异。",
+    "why": "cherry-pick 将指定提交相对其父提交的改动应用到当前分支。如果依赖 feature 的其他改动，可能冲突或测试失败；复制成功也需要验证。",
+    "transfer": "从同一行的旧内容分出两个分支，让维护分支与修复提交把该行改成不同文字。第一次 cherry-pick 遇到冲突后用 --abort，再次拣选时手动解决、暂存并运行 git cherry-pick --continue。"
+  },
+  "git-rebase-interactive": {
+    "question": "线性历史 A→B→C→D，把 C squash 进 B，保持 D 的内容。哪个提交的对象 ID 一定保持原值？",
+    "choices": [
+      "新的 D",
+      "A",
+      "合并后的 B+C"
+    ],
+    "answer": 1,
+    "hint": "提交对象含父提交 ID，注意改写窗口从哪里开始。",
+    "why": "A 在重写范围之外。B+C 是新对象，重放 D 的父提交也变化，即使最终文件内容相同，D 的 ID 也随之变化。",
+    "transfer": "在一次性分支先给 A 加临时标签，整理 B、C 后比较标签、分支提交数与整理前后的根 tree。"
+  },
+  "git-submodules-basics": {
+    "question": "父项目能克隆，但同事初始化子模块时报目标提交不存在。最应先检查哪一项？",
+    "choices": [
+      "父仓库是否把子模块所有源文件作为普通文件暂存",
+      "子模块目录是否恰好叫 libs/math",
+      "父仓库 gitlink 指向的提交在同事能访问的子仓库中是否可取得"
+    ],
+    "answer": 2,
+    "hint": ".gitmodules 指向来源，gitlink 指向特定对象。",
+    "why": "父仓库只保存来源配置和子模块提交 ID。子模块提交若只存在作者本机，其他人就取不到；通常先发布子模块提交，再发布父仓库的指针。",
+    "transfer": "把父项目和依赖都建在临时目录，用 git ls-files --stage 查看模式及提交号，再进入子目录比较 git rev-parse HEAD。"
+  },
+  "git-hooks-automation": {
+    "question": "rerere 把上次解法写回了文件，git status --short 仍显示 UU。下一步应怎样做？",
+    "choices": [
+      "审查工作文件并测试，通过后 git add 标记解决",
+      "继续反复 git merge，直到 UU 消失",
+      "删除 .git 目录再重新初始化"
+    ],
+    "answer": 0,
+    "hint": "工作树写回和索引更新是不同动作。",
+    "why": "默认 rerere 尝试复用解法，但通常仍需人工验证并暂存。启用 rerere.autoupdate 会改变暂存行为，解法本身的正确性仍需检查。",
+    "transfer": "在临时仓库保存冲突前分支，再重演同一冲突，比较两次 git ls-files -u 与工作文件内容。"
+  },
+  "git-collab-workflow": {
+    "question": "你的本地分支叫 feature/login，希望发布到 origin 的同名分支，并明确记录上游。选择哪条命令？",
+    "choices": [
+      "git fetch origin feature/login",
+      "git push -u origin feature/login",
+      "git remote rename origin feature/login"
+    ],
+    "answer": 1,
+    "hint": "上游关系分别记住远程名与目标分支。",
+    "why": "push -u 会在推送成功后设置跟踪关系，branch -vv 可以检查。fetch 不会建立本地分支与远程的推送关系，重命名 remote 也不能发布分支。",
+    "transfer": "用本地裸仓库模拟远端，发布分支后查看 git branch -vv 和 git config --get branch.feature/login.merge。"
+  },
+  "git-history-archaeology": {
+    "question": "bisect 检出的候选版本没有所需编译器而无法测试。自动判定脚本应返回哪个状态？",
+    "choices": [
+      "0，说明测试命令结束了",
+      "1，说明程序有这次要找的缺陷",
+      "125，标记该候选无法判断"
+    ],
+    "answer": 2,
+    "hint": "无法判断和实际复现了缺陷要给出不同证据。",
+    "why": "git bisect run 用 0 表示好、125 表示跳过。无法构建就报坏会把定位带偏；若多个关键候选均跳过，Git 可能只能给出一组可疑提交。",
+    "transfer": "临时仓库建立五笔连续提交，第 3 笔首次写入 BUG。先把第 3 笔设为不可测试，让脚本对它返回 125，记录可能的候选；再让全部版本都可测，对比结果。每轮结束使用 git bisect reset 返回起点。"
+  },
+  "git-internals-basics": {
+    "question": "空仓库中 hello.txt 从未暂存。先 git hash-object hello.txt 得到 ID，再 git cat-file -p 这个 ID，为什么可能失败？",
+    "choices": [
+      "第一条只计算 ID，未用 -w 写入对象库",
+      "cat-file 只接受文件名",
+      "所有 blob 都要先 commit 才可读"
+    ],
+    "answer": 0,
+    "hint": "计算对象 ID 与对象是否实际存在是两件事。",
+    "why": "hash-object 缺省只计算。加 -w 后即使没有 commit 也可 cat-file；若库中恰好已有相同内容则原本就能读。具体 ID 依赖对象格式与输入字节。",
+    "transfer": "用新文本文件先查 git cat-file -e 的退出状态，再 hash-object -w 并重试；复制文件换名字，比较两份的 ID。"
+  }
+}

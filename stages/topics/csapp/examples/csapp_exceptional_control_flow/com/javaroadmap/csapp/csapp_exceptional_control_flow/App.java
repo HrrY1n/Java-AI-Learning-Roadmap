@@ -1,12 +1,15 @@
 package com.javaroadmap.csapp.csapp_exceptional_control_flow;
 
-import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 教学示例：CSAPP Chapter 8——异常控制流（ECF）、进程生命周期回收与退出码语义。
@@ -33,58 +36,66 @@ public final class App {
 
     /**
      * 受控执行子进程：并发引流合并后的标准输出/错误流（防止管道缓冲区写满死锁），
-     * 并用 waitFor(timeout) + destroyForcibly() 避免僵尸或永久挂起。
+     * 达到等待时限后请求终止直接子进程，再等待其实际退出并获取状态。
      */
     static ProcessOutcome runControlled(List<String> command, long timeoutSeconds)
             throws IOException, InterruptedException {
-        ProcessBuilder pb = new ProcessBuilder(command);
-        pb.redirectErrorStream(true); // 合并 stderr 到 stdout，减少单读阻塞风险
-        Process process = pb.start(); // 触发 OS 创建子进程（类 Unix 下 fork + execve）
-
-        List<String> lines = new ArrayList<>();
-        // 必须在 waitFor 之前消费完子进程输出流，否则子进程输出超过 OS 管道缓冲区（通常 64KB）就会阻塞死锁
-        Thread reader = new Thread(() -> {
-            try (BufferedReader br = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    lines.add(line);
-                }
-            } catch (IOException ignored) {
-                // 进程被强制终止时流关闭属于预期行为
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        // 持续排空管道，只保留最多 64 KiB 供教学观察。子命令均为本机直接子进程。
+        FutureTask<List<String>> output = new FutureTask<>(() -> {
+            try (InputStream input = process.getInputStream()) {
+                byte[] prefix = input.readNBytes(64 * 1024);
+                input.transferTo(OutputStream.nullOutputStream());
+                return new String(prefix, StandardCharsets.UTF_8).lines().toList();
             }
         });
+        Thread reader = new Thread(output, "child-output-reader");
+        reader.setDaemon(true);
         reader.start();
-
-        boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
-        boolean timedOut = !finished;
-        if (timedOut) {
-            process.destroyForcibly(); // 相当于发送终止信号强杀子进程
-            process.waitFor();         // 类 Unix 下相当于 waitpid 回收，防止留下僵尸进程
+        try {
+            process.getOutputStream().close(); // 本例不给子进程提供交互输入
+            boolean timedOut = !process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+            if (timedOut) {
+                process.destroyForcibly();
+                process.waitFor();
+            }
+            try {
+                return new ProcessOutcome(process.exitValue(), timedOut, output.get(2, TimeUnit.SECONDS));
+            } catch (ExecutionException e) {
+                if (timedOut && e.getCause() instanceof IOException) {
+                    return new ProcessOutcome(process.exitValue(), true, List.of());
+                }
+                throw new IOException("读取子进程输出失败", e.getCause());
+            } catch (TimeoutException e) {
+                throw new IOException("输出管道在子进程退出后仍未关闭", e);
+            }
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
         }
-        reader.join(2000);
-        int exit = process.exitValue();
-        return new ProcessOutcome(exit, timedOut, lines);
     }
 
     public static void main(String[] args) throws Exception {
         System.out.println("=== CSAPP Ch.8：进程控制流、退出码与语言异常分界 ===");
 
+        String launcher = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
         // 1. 成功命令：exitCode = 0
-        ProcessOutcome ok = runControlled(List.of("java", "-version"), 10);
+        ProcessOutcome ok = runControlled(List.of(launcher, "-version"), 10);
         System.out.println("正常命令 exitCode=" + ok.exitCode + "（0 表示成功），首行输出="
                 + (ok.outputLines.isEmpty() ? "(空)" : ok.outputLines.get(0)));
 
         // 2. 子进程自身失败（传非法参数给 java）：ProcessBuilder 不会抛异常，而是正常返回非 0 exitCode！
-        ProcessOutcome badArg = runControlled(List.of("java", "--nonexistent-flag-for-ecf-test"), 10);
+        ProcessOutcome badArg = runControlled(List.of(launcher, "--nonexistent-flag-for-ecf-test"), 10);
         System.out.println("子进程非零退出未抛 Java 异常，必须主动检查：exitCode=" + badArg.exitCode
                 + "，是否失败=" + (badArg.exitCode != 0));
 
-        // 3. 启动不存在的可执行程序：操作系统 exec 失败，这时才会由 JVM 转换成 IOException 抛出
+        // 3. 启动不存在的可执行程序：启动阶段失败，例如路径不存在或没有执行权限，可能抛出 IOException
         try {
             runControlled(List.of("definitely_missing_executable_v22"), 5);
         } catch (IOException e) {
-            System.out.println("系统调用找不到可执行文件才触发 Java IOException：" + e.getClass().getSimpleName());
+            System.out.println("启动失败触发 Java IOException：" + e.getClass().getSimpleName());
         }
     }
 }

@@ -25,6 +25,11 @@ async function makeFixtureWebRoot(source = "") {
   await mkdir(join(root, "public/reference"), { recursive: true });
   await mkdir(join(root, "content"), { recursive: true });
   await writeFile(
+    join(root, "src/generated/content-bodies.json"),
+    JSON.stringify({ documents: { lesson: "异步讲义" } }),
+    "utf8",
+  );
+  await writeFile(
     join(root, "src/generated/catalog.json"),
     JSON.stringify({ markdown: "课程正文" }),
     "utf8",
@@ -67,6 +72,7 @@ test("字体外的生僻字只出现在源码、HTML 或 CSS 注释时不会进�
     assert(!required.has(RARE));
     assert(required.has("界"));
     assert(required.has("课"));
+    assert([...required.get("异")].some((path) => path.endsWith("content-bodies.json")));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

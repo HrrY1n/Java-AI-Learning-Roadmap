@@ -8,6 +8,13 @@ import com.javaroadmap.stage06.api.web.StudentService;
 import com.javaroadmap.stage06.api.web.StudentCreateDto;
 import com.javaroadmap.stage06.api.web.StudentResponse;
 import com.javaroadmap.stage06.api.web.StudentUpdateDto;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -34,6 +41,50 @@ class StudentServiceTest {
         assertEquals(1, first.id());
         assertEquals(2, second.id());
         assertEquals(2, service.list().size());
+    }
+
+    @Test
+    void deletingHighestIdDoesNotReassignItsUrl() {
+        var first = service.create(new StudentCreateDto("S1", "甲", 80, "-"));
+        service.delete(first.id());
+        var next = service.create(new StudentCreateDto("S2", "乙", 80, "-"));
+
+        assertTrue(next.id() > first.id());
+        assertThrows(StudentNotFoundException.class, () -> service.get(first.id()));
+    }
+
+    @Test
+    void concurrentRequestsPreserveIdsAndUniqueStudentNumbers() throws Exception {
+        // 两个入口共享同一仓库，锁必须覆盖真实状态所在的位置。
+        var otherService = new StudentService(repository);
+        var start = new CountDownLatch(1);
+        var results = new ArrayList<Future<Integer>>();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 48; i++) {
+                var caller = i % 2 == 0 ? service : otherService;
+                String number = i % 3 == 0 ? "SHARED" : "S" + i;
+                results.add(executor.submit(() -> {
+                    start.await();
+                    try {
+                        return caller.create(new StudentCreateDto(number, "测试", 80, "-")).id();
+                    } catch (DuplicateStudentNoException expected) {
+                        assertEquals("SHARED", number);
+                        return null;
+                    }
+                }));
+            }
+            start.countDown();
+            var ids = new HashSet<Integer>();
+            int conflicts = 0;
+            for (var result : results) {
+                Integer id = result.get(10, TimeUnit.SECONDS);
+                if (id == null) conflicts++;
+                else assertTrue(ids.add(id), "两个成功的请求获得了同一 id");
+            }
+            assertEquals(15, conflicts);
+            assertEquals(33, ids.size());
+            assertEquals(33, service.list().size());
+        }
     }
 
     @Test

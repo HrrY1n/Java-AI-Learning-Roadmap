@@ -22,15 +22,15 @@
     },
     {
       "label": "预测运行",
-      "body": "先预测面对输入 \"' OR '1'='1\" 时，字符串拼接版与 PreparedStatement 参数绑定版各自返回几条数据？再先做预测题 S05A1/S05A2。"
+      "body": "先做预测题 S05A1 和 S05A2，再看本课 App.java。把安全查询绑定的用户名分别改成 alice 和一个不存在的用户名，预测两次返回的结果。写出 ResultSet、PreparedStatement 和 Connection 的关闭顺序。"
     },
     {
       "label": "修改一个条件",
-      "body": "阅读并运行演进总入口 StudentEvolutionDemo（existing_course/src/main/java/.../student/StudentEvolutionDemo.java），观察阶段 1 内存、阶段 2 文件、阶段 3-6 MySQL 的 CRUD 与回滚输出完全一致。"
+      "body": "在 StudentEvolutionDemo 的 runCrudCycle 中把小刚的新成绩从 62 改为另一个有效值。对照内存、文件、MySQL 三段的查询与删除结果。只有 JDBC 阶段还会触发重复学号和批量回滚，观察回滚后查询 id=20 的输出。"
     },
     {
       "label": "独立练习",
-      "body": "完成 stages/stage05_mysql_db/practice/s05_lab_tasks.md 中的任务 1：为 JdbcStudentRepository 增加安全防注入且利用前缀索引的 search(namePrefix, minScore, maxScore) 方法。"
+      "body": "完成 practice/s05_lab_tasks.md 任务 1，在练习副本上为 JDBC 仓储实现按姓名前缀和成绩区间检索。使用参数绑定。evo_students 默认只有主键和学号唯一索引，可在测试库为姓名建索引并用 EXPLAIN 比较。"
     },
     {
       "label": "项目迁移",

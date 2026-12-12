@@ -10,7 +10,7 @@ import {
   GitBranch,
 } from "lucide-react";
 import { catalog } from "../catalog";
-import { loadContentBodies, type ContentBodies } from "../content-bodies";
+import { retryContentBodies, useContentBodies } from "../content-bodies";
 
 interface SearchDialogProps {
   open: boolean;
@@ -56,17 +56,7 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
   const composingRef = useRef(false);
   // V2.1：正文在懒加载 chunk 中——面板打开后异步载入一次并缓存；
   // 载入前标题/摘要照常可搜，正文命中随后补全。
-  const [bodies, setBodies] = useState<ContentBodies | null>(null);
-  useEffect(() => {
-    if (!open || bodies) return;
-    let alive = true;
-    loadContentBodies().then((loaded) => {
-      if (alive) setBodies(loaded);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [open, bodies]);
+  const { bodies, status } = useContentBodies(open);
 
   // 原生 <dialog> showModal：焦点圈定在弹窗内、Esc 触发 onCancel、
   // 关闭时把焦点还给打开者——与项目 Dialog 组件同一机制。
@@ -304,9 +294,19 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
           </button>
         </div>
 
+        {status === "error" && (
+          <div role="alert" className="notice">
+            专题和文档正文暂时无法搜索。仍可按标题和摘要查找。
+            <button type="button" className="text-link" onClick={retryContentBodies}>
+              重试全文搜索
+            </button>
+          </div>
+        )}
         <div className="search-results-list">
           {filteredItems.length === 0 ? (
-            <div className="search-empty">没有找到与 "{query}" 相关的课程或材料</div>
+            <div className="search-empty">
+              {status === "loading" ? "正在载入全文搜索…" : `没有找到与 "${query}" 相关的课程或材料`}
+            </div>
           ) : (
             filteredItems.map((item, index) => {
               const isSelected = index === selectedIndex;

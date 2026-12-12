@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { tmpdir } from "node:os";
+import { attachTopicChecks } from "./content/build.mjs";
 import { fileURLToPath } from "node:url";
-import { generateCatalog } from "./generate-content.mjs";
+import { generateCatalog, splitCatalogBodies } from "./generate-content.mjs";
 
 // 仓库根从本文件位置推导，不依赖进程 cwd（与 algo-java-semantics.test.mjs 同一约定）。
 const repoRoot = path.resolve(
@@ -148,47 +150,22 @@ test("V1.4 算法教学审查：杜绝无依据耗时断言，公式严谨且明
 });
 
 test("V1.4 源码同步门禁：已发布算法课程代码与 stages/topics/algorithms 源码严格一致", () => {
-  const fileMap = {
-    "algo-complexity-eval": "stages/topics/algorithms/complexity/com/javaroadmap/algo/complexity/App.java",
-    "algo-iteration-recursion": "stages/topics/algorithms/recursion/com/javaroadmap/algo/recursion/App.java",
-    "algo-time-complexity": "stages/topics/algorithms/big_o/com/javaroadmap/algo/bigo/App.java",
-    "algo-space-complexity": "stages/topics/algorithms/space/com/javaroadmap/algo/space/App.java",
-    "algo-array": "stages/topics/algorithms/array/com/javaroadmap/algo/array/App.java",
-    "algo-linkedlist": "stages/topics/algorithms/linkedlist/com/javaroadmap/algo/linkedlist/App.java",
-    "algo-stack": "stages/topics/algorithms/stack/com/javaroadmap/algo/stack/App.java",
-    "algo-queue": "stages/topics/algorithms/queue/com/javaroadmap/algo/queue/App.java",
-    "algo-deque": "stages/topics/algorithms/deque/com/javaroadmap/algo/deque/App.java",
-    "algo-bst": "stages/topics/algorithms/bst/com/javaroadmap/algo/bst/App.java",
-    "algo-balanced-tree": "stages/topics/algorithms/avl/com/javaroadmap/algo/avl/App.java",
-    "algo-heap-topk": "stages/topics/algorithms/heap_topk/com/javaroadmap/algo/heaptopk/App.java",
-    "algo-binary-boundary": "stages/topics/algorithms/binary_boundary/com/javaroadmap/algo/binaryboundary/App.java",
-    "algo-selection-heapsort": "stages/topics/algorithms/selection_heapsort/com/javaroadmap/algo/selectionheapsort/App.java",
-    "algo-non-comparison-sort": "stages/topics/algorithms/non_comparison_sort/com/javaroadmap/algo/noncomparisonsort/App.java",
-    "algo-backtracking-subset": "stages/topics/algorithms/subset_sum/com/javaroadmap/algo/subsetsum/App.java",
-    "algo-dp-knapsack": "stages/topics/algorithms/knapsack/com/javaroadmap/algo/knapsack/App.java",
-    "algo-edit-distance": "stages/topics/algorithms/edit_distance/com/javaroadmap/algo/editdistance/App.java",
-  };
-
-  const algoTopic = catalog.topics.find((t) => t.id === "topic-algo");
-  const publishedLessons = algoTopic.modules.flatMap((m) =>
-    m.lessons.filter((l) => l.status === "published"),
-  );
-
-  for (const lesson of publishedLessons) {
-    if (fileMap[lesson.id]) {
-      const filePath = path.join(repoRoot, fileMap[lesson.id]);
-      const actualContent = fs
-        .readFileSync(filePath, "utf-8")
-        .trim()
-        .replace(/\r\n/g, "\n");
-      const expectedContent = (lesson.code || "")
-        .trim()
-        .replace(/\r\n/g, "\n");
-      assert.equal(
-        expectedContent,
-        actualContent,
-        `${lesson.id} 的 code 属性与实际落盘源码不一致`,
-      );
+  const topic = catalog.topics.find((item) => item.id === "topic-algo");
+  const lessons = topic.modules.flatMap((module) => module.lessons).filter((item) => item.status === "published");
+  assert.equal(lessons.length, 29);
+  const seen = new Set();
+  for (const lesson of lessons) {
+    assert.ok(lesson.codePath.startsWith("stages/topics/algorithms/"));
+    assert.ok(lesson.codePath.endsWith(`/${lesson.packageName.replaceAll(".", "/")}/${lesson.className}.java`));
+    assert.ok(!seen.has(lesson.codePath), `两个小节使用同一入口 ${lesson.codePath}`);
+    seen.add(lesson.codePath);
+    const primary = path.join(repoRoot, lesson.codePath);
+    assert.equal(normalizeNewlines(lesson.code), normalizeNewlines(fs.readFileSync(primary, "utf8")));
+    const expectedDependencies = lesson.id === "algo-linkedlist" ? ["ListNode.java"] : [];
+    assert.deepEqual(lesson.codeFiles.map((file) => path.basename(file.path)), expectedDependencies);
+    for (const file of lesson.codeFiles) {
+      assert.equal(file.packageName, lesson.packageName);
+      assert.equal(normalizeNewlines(file.code), normalizeNewlines(fs.readFileSync(path.join(repoRoot, file.path), "utf8")));
     }
   }
 });
@@ -608,5 +585,59 @@ test("V1.4 外部教材库索引：完整收录 6 本教材元数据", () => {
         book.status,
       ),
     );
+  }
+});
+
+
+test("所有专题小节的题目、Git 步骤和辅助源码只随按需正文发布", () => {
+  const { publishedCatalog, bodyPayload } = splitCatalogBodies(catalog);
+  const lessons = publishedCatalog.topics.flatMap((topic) => topic.modules.flatMap((module) => module.lessons));
+  assert.equal(lessons.length, 91);
+  assert.deepEqual(Object.keys(bodyPayload.topics).sort(), lessons.map((lesson) => lesson.id).sort());
+  for (const lesson of lessons) {
+    const body = bodyPayload.topics[lesson.id];
+    assert.ok(body.markdown.length > 0);
+    assert.ok(body.check?.hint && body.check.why && body.check.transfer);
+    assert.equal(new Set(body.check.choices).size, 3);
+    assert.ok(Number.isInteger(body.check.answer) && body.check.answer >= 0 && body.check.answer < 3);
+    for (const key of ["markdown", "code", "codeFiles", "dependencies", "gitSteps", "check"])
+      assert.ok(!(key in lesson), `${lesson.id}: 首屏不应携带 ${key}`);
+    if (lesson.codePath) assert.equal(normalizeNewlines(body.code), normalizeNewlines(
+      fs.readFileSync(path.join(repoRoot, lesson.codePath), "utf8")));
+    assert.ok((body.dependencies ?? []).every((file) => file.path !== lesson.codePath));
+    if (lesson.topicId === "topic-git") assert.ok(body.gitSteps?.length);
+  }
+  assert.deepEqual(bodyPayload.topics["algo-linkedlist"].dependencies.map((file) => file.className), ["ListNode"]);
+  assert.equal(bodyPayload.topics["csapp-network-programming"].dependencies, undefined);
+});
+
+test("构建拒绝缺题、错绑、重复键或有歧义的题目，错误定位到专题", async () => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), "topic-questions-"));
+  const bank = path.join(dir, "topic-checks");
+  fs.mkdirSync(bank);
+  const topics = [{ id: "topic-demo", modules: [{ lessons: [{ id: "one", status: "published" }] }] }];
+  const valid = { question: '比较 "a": {b}', choices: ["1", "2", "3"], answer: 2, hint: "h", why: "w", transfer: "t" };
+  const file = path.join(bank, "topic-demo.json");
+  try {
+    await assert.rejects(() => attachTopicChecks(dir, topics), /缺少检查题文件/);
+    const base = JSON.stringify(valid);
+    for (const [raw, reason] of [
+      ["{}", /小节缺少独立检查题/], [`{"one":${base},"one":${base}}`, /重复登记/],
+      [JSON.stringify({ one: valid, extra: valid }), /未绑定/],
+      ...[{ answer: -1 }, { answer: 3 }, { answer: 0.5 }, { answer: "0" },
+        { choices: ["1", " 1 ", "2"] }, { choices: ["1", "2"] }, { choices: ["1", "", "3"] },
+        { question: "" }, { hint: "" }, { why: "" }, { transfer: null }]
+        .map((fields) => [JSON.stringify({ one: { ...valid, ...fields } }), /三个不同选项/]),
+    ]) {
+      fs.writeFileSync(file, raw);
+      await assert.rejects(() => attachTopicChecks(dir, topics), reason);
+    }
+    fs.writeFileSync(file, JSON.stringify({ one: valid }));
+    await attachTopicChecks(dir, topics);
+    assert.deepEqual(topics[0].modules[0].lessons[0].check, valid);
+    fs.writeFileSync(path.join(bank, "topic-missing.json"), "{}");
+    await assert.rejects(() => attachTopicChecks(dir, topics), /未知专题/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

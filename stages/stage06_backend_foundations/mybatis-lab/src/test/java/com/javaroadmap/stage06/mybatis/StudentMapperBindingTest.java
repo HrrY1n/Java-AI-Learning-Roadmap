@@ -17,8 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 注意实现细节：openSession()/执行语句都会触发数据源获取，因此本测试
  * 只通过 Configuration.hasStatement 验证绑定，绝不触碰数据库连接。
  *
- * 真实 MySQL 执行验证（查询/插入/事务）因开发环境无 Docker/MySQL 处于阻断状态，
- * 如实记录于 docs/overhaul-v2.5/07_DATABASE_INTEGRATION.md。
+ * 真实 MySQL 执行验证由显式运行的 StudentMapperMySqlIT 覆盖。
  */
 class StudentMapperBindingTest {
 

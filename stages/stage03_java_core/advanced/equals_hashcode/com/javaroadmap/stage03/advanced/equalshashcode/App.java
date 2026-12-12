@@ -92,13 +92,13 @@ public class App {
         System.out.println("未重写 equals，集合里查询 new PointRaw(1, 2)："
                 + rawSet.contains(new PointRaw(1, 2)));
 
-        // 反例一实测：equals 返回 true，但因为没重写 hashCode，HashSet 查不到！
+        // 反例一实测：内容相等的两个实例未同步重写 hashCode，查找结果得不到保证。
         Set<PointEqualsOnly> halfSet = new HashSet<>();
         halfSet.add(new PointEqualsOnly(1, 2));
         System.out.println("只重写 equals 未重写 hashCode 查询 (1, 2)："
                 + halfSet.contains(new PointEqualsOnly(1, 2)));
 
-        // 反例二实测：放进 HashSet 后修改参与 hashCode 的字段，对象再也查不到也删不掉
+        // 反例二实测：放进 HashSet 后修改参与 hashCode 的字段，按新散列值查找可能失败
         Set<MutableKey> mutableSet = new HashSet<>();
         MutableKey key = new MutableKey(10);
         mutableSet.add(key);

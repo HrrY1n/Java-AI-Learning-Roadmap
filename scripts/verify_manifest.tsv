@@ -1,7 +1,7 @@
 # Java 课程验证清单（TAB 分隔，# 开头为注释）
-# 列：源码根目录 | 完整类名(FQCN) | 输入fixture(-为无) | 运行前后清理路径(;分隔,相对源码根) | 必须出现的输出子串(1~N列)
+# 列：源码根目录 | 完整类名(FQCN) | 输入fixture(-为无) | 预期生成物(;分隔,用于说明) | 必须出现的输出子串(1~N列)
 # 说明：
-# - 每行 = 编译源码根下全部 .java → 在源码根目录以 java -cp out 运行 → 校验输出子串。
+# - 每行 = 将课程 .java 按原路径复制到该项独立临时目录 → 编译并在副本中以 java -cp out 运行 → 校验输出子串。
 # - answers/ 与学员个人练习不在清单内：它们不是参考实现的回归对象（见 scripts/README.md）。
 # 修改课程输出后，请同步更新对应行的预期子串。
 stages/stage01_java_basics/existing_course/day01_output_variable	com.javaroadmap.stage01.day01outputvariable.App	-	out	姓名：	年龄：
@@ -61,7 +61,7 @@ stages/stage02_java_oop/deep_dives/05_polymorphism_interface	com.javaroadmap.sta
 stages/stage02_java_oop/deep_dives/05_polymorphism_interface	com.javaroadmap.stage02.deepdives.polymorphism.FieldShadowDemo	-	out	Animal 的 label	[旺财] 汪	Dog 的 label
 stages/stage02_java_oop/deep_dives/06_entity_service	com.javaroadmap.stage02.deepdives.entityservice.EntityServiceDemo	-	out	平均分：	入口层捕获：分数必须在 0 到 100：150	拒绝非法学生后人数：3
 stages/stage02_java_oop/existing_course/day07_static_visibility	com.javaroadmap.stage02.day07staticvisibility.App	-	out	创建前累计人数：0	创建两人后累计人数：2	累计人数仍是：3	跨包子类读 protected 成功
-stages/stage04_java_advanced/existing_course/day04_thread_pool	com.javaroadmap.stage04.day04threadpool.App	-	out	动用的线程数：2	pool-1-thread	任务都在队列里排队，5 个任务只用了 2 个常驻工人
+stages/stage04_java_advanced/existing_course/day04_thread_pool	com.javaroadmap.stage04.day04threadpool.App	-	out	动用的线程数：2	pool-1-thread	已完成 5 个任务
 stages/stage04_java_advanced/existing_course/day05_concurrent_tools	com.javaroadmap.stage04.day05concurrenttools.App	-	out	AtomicInteger 计数：200000	Future 取回异步和：5050	ConcurrentHashMap 原子累计 api：2000
 stages/stage04_java_advanced/existing_course/day03_synchronized_mutex	com.javaroadmap.stage04.day03synchronizedmutex.App	-	out	synchronized 结果（必然 2000）：2000
 stages/stage04_java_advanced/existing_course/day02_visibility_volatile	com.javaroadmap.stage04.day02visibilityvolatile.App	-	out	watcher 观察到停止信号	count 期望 200000，实际：	volatile 可见性 != 原子性
@@ -110,5 +110,5 @@ stages/stage03_java_core/advanced/concurrency_basics	com.javaroadmap.stage03.adv
 stages/stage03_java_core/advanced/design_patterns	com.javaroadmap.stage03.advanced.designpatterns.App	-	out	zip:report.txt.zip	gzip:report.txt.gz	销售数据 -> 表格
 stages/stage03_java_core/advanced/assertions	com.javaroadmap.stage03.advanced.assertions.App	-	out	断言状态：关闭（用 java -ea 重新运行观察区别）	最小自测：2 个用例，失败 0 个	√2 ≈ 1.414213562373095	前置条件拦截：体重与身高必须为正数：-50.0, 1.7
 stages/topics/ostep/examples/ostep_locks_atomics	com.javaroadmap.ostep.ostep_locks_atomics.App	-	out	CAS 自旋锁保护后精确计数：200000	竞争期间发生空转自旋次数
-stages/topics/network/examples/net_reliable_tcp	com.javaroadmap.network.net_reliable_tcp.App	-	out	收到重复分组 seq=1 -> 传输层去重丢弃	当前交付序列=[1, 2]	幂等拦截重复请求（key=req-8801）
-stages/topics/csapp/examples/csapp_exceptional_control_flow	com.javaroadmap.csapp.csapp_exceptional_control_flow.App	-	out	正常命令 exitCode=0	是否失败=true	系统调用找不到可执行文件才触发 Java IOException：IOException
+stages/topics/network/examples/net_reliable_tcp	com.javaroadmap.network.net_reliable_tcp.App	-	out	收到重复分组 seq=1 -> 传输层去重丢弃	已交付段的起始序号=[1, 33]	[窗口已满] 累计 ACK=129	幂等拦截重复请求（key=req-8801）
+stages/topics/csapp/examples/csapp_exceptional_control_flow	com.javaroadmap.csapp.csapp_exceptional_control_flow.App	-	out	正常命令 exitCode=0	是否失败=true	启动失败触发 Java IOException：IOException

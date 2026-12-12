@@ -26,7 +26,7 @@
     },
     {
       "label": "预测运行",
-      "body": "预测三种形状打印的类型名与面积；预测 forName(\"...Square\") 创建的实例类型。"
+      "body": "预测三种形状打印的类型名与面积。最后看 Class.forName 用哪个全限定类名取得 Class 对象，哪个调用才创建实例。"
     },
     {
       "label": "修改一个条件",
@@ -34,7 +34,7 @@
     },
     {
       "label": "独立练习",
-      "body": "独立练习：用 getDeclaredMethods() 打印任意一个类的全部方法名。"
+      "body": "用 getDeclaredMethods() 打印一个类自己声明的方法名，再用 getMethods() 比较公开方法（含继承而来的方法）。核对方法集合，不依赖返回顺序。"
     },
     {
       "label": "项目迁移",

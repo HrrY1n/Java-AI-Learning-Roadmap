@@ -28,7 +28,7 @@
     },
     {
       "label": "概念与心智模型",
-      "body": "ThreadPoolExecutor 四个核心概念：corePoolSize（常驻工人）、maximumPoolSize（工人上限）、工作队列（排队容量）、拒绝策略（全满时怎么办：抛异常/调用者自己跑/丢弃…）。提交顺序：常驻工人有空直接干 → 没空排队 → 队列满且未到上限才加人 → 全满走拒绝策略。shutdown() = 不再接新任务、跑完存量；awaitTermination 等它收尾。紧急停机用 shutdownNow()：尝试中断在跑任务并返回队列中尚未开始的任务列表——与 shutdown() 的区别是\"是否中断存量\"。"
+      "body": "提交任务时先看工作线程数：少于 corePoolSize 就尝试创建工作线程；达到核心数则优先入队；队列接不下时才尝试扩到 maximumPoolSize，仍无法接收便执行拒绝策略。shutdown() 停止接收新任务，已提交的任务可继续；awaitTermination 返回是否在时限内结束。shutdownNow() 尝试中断运行中的任务并返回尚未开始的任务。"
     },
     {
       "label": "预测运行",
@@ -40,11 +40,11 @@
     },
     {
       "label": "独立练习",
-      "body": "用 ThreadPoolExecutor(corePoolSize=2, maximumPoolSize=4, keepAliveTime=10 秒, ArrayBlockingQueue(2), AbortPolicy) 提交 8 个任务，记录每个任务由哪个线程执行、哪些被拒绝；用一句话解释“队列满才扩工人”的次序为什么反直觉。"
+      "body": "创建 corePoolSize=2、maximumPoolSize=4、容量为 2 的 ArrayBlockingQueue 和 AbortPolicy。让已开始的任务等待同一个 CountDownLatch，再依次提交 8 个任务，逐次记录开始、排队或拒绝，捕获拒绝异常后继续提交。最后放开闸门并关闭线程池。"
     },
     {
       "label": "项目迁移",
-      "body": "Tomcat 的工作线程池、Spring @Async 的执行器、定时任务框架——全是 ThreadPoolExecutor 的配置题。读懂这四个参数，就能读懂几乎一切 Java 服务的并发容量配置。"
+      "body": "为后端后台任务选择执行器时，查看核心线程数、线程上限、队列容量和拒绝策略。结合任务耗时与队列积压，解释超载时请求在哪一步等待或失败。"
     }
   ],
   "bodyPath": null,

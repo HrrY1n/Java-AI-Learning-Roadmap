@@ -1,8 +1,16 @@
-import { useEffect, useState } from "react";
-import { loadContentBodies } from "../content-bodies";
+import { retryContentBodies, useContentBodies } from "../content-bodies";
 import { Markdown } from "./Markdown";
 
-// 仓库文档正文懒加载（V2.1）：标题与元信息即时渲染，正文从 content-bodies chunk 到达后填充。
+export function BodyLoadNotice({ failed }: { failed: boolean }) {
+  if (!failed) return <p role="status" className="reader-body-loading">正在载入正文…</p>;
+  return (
+    <div role="alert" className="reader-body-loading">
+      正文暂时无法载入。请检查网络后重试；若仍失败，可刷新页面更新课程。
+      {" "}<button type="button" className="text-link" onClick={retryContentBodies}>重新载入正文</button>
+    </div>
+  );
+}
+
 export function LazyDocumentBody({
   documentId,
   sourcePath,
@@ -12,20 +20,10 @@ export function LazyDocumentBody({
   sourcePath: string;
   onReference: (path: string) => void;
 }) {
-  const [markdown, setMarkdown] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setMarkdown(null);
-    loadContentBodies().then((bodies) => {
-      if (alive) setMarkdown(bodies.documents[documentId] ?? "");
-    });
-    return () => {
-      alive = false;
-    };
-  }, [documentId]);
-
-  if (markdown === null) {
-    return <p className="reader-body-loading">正在载入正文…</p>;
+  const { bodies, status } = useContentBodies();
+  const markdown = bodies?.documents[documentId];
+  if (markdown === undefined) {
+    return <BodyLoadNotice failed={status === "error" || status === "ready"} />;
   }
   return (
     <Markdown text={markdown} sourcePath={sourcePath} onReference={onReference} />

@@ -24,7 +24,7 @@ function algoLesson(lessonId) {
  * 在一次性临时目录中编译并运行指定课程源码，返回真实 stdout。
  * 只做编译运行验证，不修改仓库内任何文件。
  */
-async function runLessonApp(relSourceRoot, packageName, timeoutMs = 60_000) {
+async function runLessonApp(relSourceRoot, packageName, probe = null) {
   const sandbox = await mkdtemp(path.join(os.tmpdir(), "algo-semantics-"));
   try {
     const sourceDir = path.join(repoRoot, relSourceRoot, "com");
@@ -39,21 +39,31 @@ async function runLessonApp(relSourceRoot, packageName, timeoutMs = 60_000) {
       }
     }
     await collect(sourceDir);
+    if (probe !== null) {
+      const probeFile = path.join(sandbox, "BoundaryProbe.java");
+      fs.writeFileSync(probeFile, `package ${packageName};
+import java.util.Arrays;
+public class BoundaryProbe {
+  public static void main(String[] args) { ${probe} }
+}`);
+      javaFiles.push(probeFile);
+    }
     await exec("javac", ["-encoding", "UTF-8", "-d", outDir, ...javaFiles], {
-      timeout: timeoutMs,
+      timeout: 60_000,
     });
     const { stdout } = await exec(
       "java",
       [
+        "-ea",
         "-Dstdout.encoding=UTF-8",
         "-Dstderr.encoding=UTF-8",
         "-Dfile.encoding=UTF-8",
         "-cp",
         outDir,
-        `${packageName}.App`,
+        `${packageName}.${probe === null ? "App" : "BoundaryProbe"}`,
       ],
       {
-        timeout: timeoutMs,
+        timeout: 60_000,
         encoding: "utf8",
       },
     );
@@ -290,3 +300,116 @@ test("基数排序与非比较排序：支持五位数边界与非负前置校�
   assert.match(stdout, /五位数边界：\[9, 10000, 54321\]/);
   assert.match(stdout, /负数拦截：基数排序（当前实现）仅支持非负整数，收到负数：-1/);
 });
+
+
+test("算法讲义中的精简 Java 示例可与登记的辅助类一起独立编译", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "jrl-excerpts-"));
+  try {
+    const files = [];
+    const topic = catalog.topics.find((item) => item.id === "topic-algo");
+    for (const lesson of topic.modules.flatMap((module) => module.lessons)) {
+      if (lesson.status !== "published") continue;
+      const fence = lesson.markdown.match(/```java\n([\s\S]*?)\n```/);
+      if (!fence || fence[1].trim() === lesson.code.trim()) continue;
+      const dir = lesson.id;
+      await mkdir(path.join(temp, dir));
+      for (const source of [{ className: lesson.className, code: fence[1] }, ...lesson.codeFiles]) {
+        const relative = path.join(dir, source.className + ".java");
+        fs.writeFileSync(path.join(temp, relative), source.code);
+        files.push(relative);
+      }
+    }
+    assert.ok(files.length > 0);
+    await exec("javac", ["-encoding", "UTF-8", "--release", "17", "-d", "out", ...files], { cwd: temp, timeout: 30000 });
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+// 探针与相应课程同包，允许通过配套类的方法验证可复现的边界输入。
+const boundaryCases = [
+  ["recursion", "recursion", `
+    assert App.sumByLoop(65535) == 2147450880;
+    assert App.sumByRecursion(5) == App.sumByLoop(5);
+    assert App.fib(0) == 0 && App.fib(7) == 13;
+    try { App.sumByLoop(Integer.MAX_VALUE); throw new AssertionError("计数器回绕"); }
+    catch (IllegalArgumentException expected) { }
+    try { App.sumByRecursion(65536); throw new AssertionError("求和超出 int"); }
+    catch (IllegalArgumentException expected) { }
+    try { App.fib(47); throw new AssertionError("第 47 项超出 int"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["selection_heapsort", "selectionheapsort", `
+    for (int[] a : new int[][]{{}, {5}, {7, 7, -5, Integer.MAX_VALUE, 0, Integer.MIN_VALUE}}) {
+      int[] reference = a.clone();
+      Arrays.sort(reference);
+      App.heapSort(a);
+      assert Arrays.equals(a, reference);
+    }
+  `],
+  ["hash_table", "hashtable", `
+    App.SimpleHashMap table = new App.SimpleHashMap(1);
+    table.put("Aa", 1);
+    table.put("BB", 2);
+    table.put("Aa", 3);
+    assert table.get("Aa") == 3 && table.get("BB") == 2;
+    assert table.get("unknown") == null && table.maxChainLength() == 2;
+    try { new App.SimpleHashMap(0); throw new AssertionError("桶数必须为正"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["complexity", "complexity", `
+    assert App.sumConstant(0) == 0;
+    assert App.sumConstant(3_037_000_499L) == 4_611_686_016_981_624_750L;
+    try { App.sumConstant(3_037_000_500L); throw new AssertionError("乘积溢出必须被报告"); }
+    catch (ArithmeticException expected) { }
+  `],
+  ["space", "space", `
+    assert App.constantSpace(new int[]{Integer.MIN_VALUE}) == Integer.MIN_VALUE;
+    try { App.constantSpace(new int[0]); throw new AssertionError("空数组没有最大值"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["array", "array", `
+    int[] values = {2, 3, 4};
+    try { App.remove(values, 4, 0); throw new AssertionError("无效长度"); }
+    catch (IndexOutOfBoundsException expected) { }
+    assert Arrays.equals(values, new int[]{2, 3, 4});
+  `],
+  ["heap_topk", "heaptopk", `
+    int[] data = {-8, -2, -2};
+    assert Arrays.equals(App.topK(data, 5), new int[]{-8, -2, -2});
+    assert Arrays.equals(App.topK(data, 2), new int[]{-2, -2});
+    assert App.topK(data, 0).length == 0 && App.topK(new int[0], 3).length == 0;
+    try { App.topK(data, -1); throw new AssertionError("负 k"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["divide_conquer", "divideconquer", `
+    int[] splits = {0};
+    assert App.rangeSum(new int[0], 0, -1, splits) == 0 && splits[0] == 0;
+    assert App.rangeSum(new int[]{2, -1, 8}, 0, 2, splits) == 9 && splits[0] == 2;
+  `],
+  ["dynamic_programming", "dynamicprogramming", `
+    assert App.climbStairs(0) == 1 && App.climbStairs(45) == 1_836_311_903;
+    try { App.climbStairs(46); throw new AssertionError("int 溢出"); }
+    catch (IllegalArgumentException expected) { }
+    assert App.coinChange(new int[0], 0) == 0 && App.coinChange(new int[0], 1) == -1;
+    assert App.coinChange(new int[]{3, 4}, 6) == 2;
+    try { App.coinChange(new int[]{-1}, 2); throw new AssertionError("非法面额"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["knapsack", "knapsack", `
+    assert App.knapsack01(new int[]{2}, new int[]{5}, 4) == 5;
+    assert App.unboundedKnapsack(new int[]{2}, new int[]{5}, 4) == 10;
+    try { App.unboundedKnapsack(new int[]{0}, new int[]{5}, 4); throw new AssertionError("无限价值"); }
+    catch (IllegalArgumentException expected) { }
+  `],
+  ["greedy", "greedy", `
+    int[][] intervals = {{0, Integer.MAX_VALUE}, {Integer.MIN_VALUE, -1}};
+    assert App.selectActivities(intervals).size() == 2;
+    assert App.selectActivities(new int[][]{{0, 1}, {1, 2}}).size() == 2;
+  `],
+];
+for (const [directory, packageSuffix, probe] of boundaryCases) {
+  test(`真实 Java 边界输入：${directory}`, async () => {
+    await runLessonApp(`stages/topics/algorithms/${directory}`, `com.javaroadmap.algo.${packageSuffix}`, probe);
+  });
+}

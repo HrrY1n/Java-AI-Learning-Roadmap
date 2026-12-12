@@ -27,6 +27,8 @@ export interface Lesson {
   className: string;
   /** 课程目录内全部 Java 文件（按路径排序；主入口由 codePath 指定，V1.3 起提供） */
   codeFiles: LessonCodeFile[];
+  /** Maven 讲义引用的构建文件、Mapper XML 和测试源码。 */
+  moduleFiles?: { path: string; code: string }[];
   relatedLessonIds: string[];
   exerciseIds: string[];
   predictionIds: string[];
@@ -62,6 +64,7 @@ export interface Prediction {
   id: string;
   title: string;
   sourcePath: string;
+  answerPath: string;
   code: string;
   prompt: string;
   answer: string;
@@ -148,6 +151,15 @@ export interface GitCommandStep {
   repoStateAfter: string;
 }
 
+export interface TopicCheck {
+  question: string;
+  choices: string[];
+  answer: number;
+  hint: string;
+  why: string;
+  transfer: string;
+}
+
 export type LessonPriority = "now" | "next" | "advanced";
 
 export interface TopicLesson {
@@ -162,15 +174,12 @@ export interface TopicLesson {
   priority?: LessonPriority;
   bookReference?: BookReference;
   stageLinks?: string[];
-  /** 正文在 content-bodies.json（V2.1 起懒加载）；元数据 catalog 中不携带，阅读页经 loadContentBodies 获取 */
-  markdown?: string;
-  code?: string;
+  /** 独立 Markdown 原文的仓库相对路径；内嵌课程没有该字段。 */
+  sourcePath?: string;
   /** 主源码文件的仓库相对路径（code 存在时提供，多文件编译命令用） */
   codePath?: string;
   packageName?: string;
   className?: string;
-  codeFiles?: LessonCodeFile[];
-  gitSteps?: GitCommandStep[];
   exercisePrompt?: string;
   exerciseStarter?: string;
   verificationTask?: string;

@@ -1,32 +1,11 @@
-# -*- coding: utf-8 -*-
 """Build a vector index with the sklearn fallback."""
 
+from pathlib import Path
+import sys
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
-
-class SimpleVectorStore:
-    def __init__(self):
-        self.vectorizer = TfidfVectorizer()
-        self.texts = []
-        self.matrix = None
-
-    def add_texts(self, texts):
-        self.texts = list(texts)
-        self.matrix = self.vectorizer.fit_transform(self.texts)
-
-    def search(self, query, top_k=3):
-        if self.matrix is None:
-            raise ValueError("Call add_texts before search.")
-        query_vector = self.vectorizer.transform([query])
-        scores = cosine_similarity(query_vector, self.matrix)[0]
-        ranked_indexes = scores.argsort()[::-1][:top_k]
-        return [
-            {"text": self.texts[index], "score": float(scores[index])}
-            for index in ranked_indexes
-        ]
-
+# 允许从任意工作目录直接运行本课脚本。
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from rag_tfidf import SimpleVectorStore
 
 
 def main():

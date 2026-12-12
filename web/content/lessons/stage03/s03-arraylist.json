@@ -24,11 +24,11 @@
     },
     {
       "label": "预测运行",
-      "body": "预测示例输出：remove(1) 删掉了哪个数？为什么 buggy 正向删除后会残留一个 \"X\"？Integer 100 == 100 与 200 == 200 结果为何不同？运行核对。"
+      "body": "预测 remove(1) 删掉哪个数，为什么正向删除会漏掉相邻的 X。对两个值为 100、两个值为 200 的 Integer 分别比较 == 与 equals：哪些结果由装箱规范保证，哪些取决于缓存范围？"
     },
     {
       "label": "修改一个条件",
-      "body": "把示例里 buggy 的删除循环改成倒序 for (int i = buggy.size() - 1; i >= 0; i--)，观察残留的 \"X\" 是否消失；再试试把 for-each 里直接写 remove 观察 ConcurrentModificationException。"
+      "body": "用倒序遍历移除所有 X，与原列表对照。再在增强 for 中直接调用列表的 remove：是否一定抛 ConcurrentModificationException？结合 README 的倒数第二项例子，解释为什么没有报错也不能依赖这种写法。"
     },
     {
       "label": "独立练习",

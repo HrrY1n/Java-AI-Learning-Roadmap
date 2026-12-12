@@ -2,24 +2,38 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, readFile as fsReadFile, rm, writeFile as fsWriteFile } from "node:fs/promises";
-import fs from "node:fs";
+import { mkdir, mkdtemp, readFile as fsReadFile, rm, writeFile as fsWriteFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 const exec = promisify(execFile);
 
-async function runGit(args, cwd) {
-  return exec("git", args, {
+// Discard ambient Git overrides so a caller's GIT_DIR, index or global hooks
+// cannot redirect a teaching exercise into another repository.
+const processEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")),
+);
+
+async function runGit(args, cwd, { input, env = {} } = {}) {
+  const result = exec("git", args, {
     cwd,
     env: {
-      ...process.env,
+      ...processEnvironment,
+      LC_ALL: "C",
+      GIT_ALLOW_PROTOCOL: "file",
+      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_ATTR_NOSYSTEM: "1",
+      GIT_TERMINAL_PROMPT: "0",
+      ...env,
       GIT_AUTHOR_NAME: "Git Learner",
       GIT_AUTHOR_EMAIL: "learner@roadmap.test",
       GIT_COMMITTER_NAME: "Git Learner",
       GIT_COMMITTER_EMAIL: "learner@roadmap.test",
     },
   });
+  if (input !== undefined) result.child.stdin.end(input);
+  return result;
 }
 
 test("Git Lab 实验沙箱：全流程在一次性临时目录验证，绝不破坏用户真实仓库", async (t) => {
@@ -34,6 +48,8 @@ test("Git Lab 实验沙箱：全流程在一次性临时目录验证，绝不破
 
   await t.test("Lesson 1: git-intro-basics (初始化与三大工作区状态查看)", async () => {
     await runGit(["init", "-b", "main", localRepo]);
+    assert.equal((await runGit(["symbolic-ref", "--short", "HEAD"], localRepo)).stdout.trim(), "main");
+    await assert.rejects(runGit(["rev-parse", "--verify", "HEAD"], localRepo));
     const { stdout } = await runGit(["status"], localRepo);
     assert.match(stdout, /On branch main/);
     assert.match(stdout, /No commits yet|nothing to commit/);
@@ -87,7 +103,7 @@ test("Git Lab 实验沙箱：全流程在一次性临时目录验证，绝不破
 
     // 切回 main 进行快进合并
     await runGit(["switch", "main"], localRepo);
-    const ffMerge = await runGit(["merge", "feature/auth"], localRepo);
+    const ffMerge = await runGit(["merge", "--ff-only", "feature/auth"], localRepo);
     assert.match(ffMerge.stdout, /Fast-forward/);
 
     // 测试三方合并（双方各自有提交）
@@ -163,9 +179,12 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     assert.match(content, /=======/, '文件中必须出现分隔标记');
     const status = await runGit(['status'], repo);
     assert.match(status.stdout, /both modified|双方修改|Unmerged|未合并/);
+    const unmerged = (await runGit(['ls-files', '-u', '--', 'plan.md'], repo)).stdout;
+    assert.deepEqual([...unmerged.matchAll(/ ([123])\tplan\.md/g)].map(match => match[1]), ['1', '2', '3']);
     // 手工解决（保留统一版本），add 即“已解决”声明
     await fsWriteFile(path.join(repo, 'plan.md'), 'resolved\n');
     await runGit(['add', 'plan.md'], repo);
+    assert.equal((await runGit(['ls-files', '-u'], repo)).stdout, '');
     await runGit(['commit', '--no-edit'], repo);
     const done = await runGit(['status'], repo);
     assert.match(done.stdout, /nothing to commit|工作树是干净的|working tree clean/);
@@ -184,6 +203,9 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     // restore --staged：取消暂存但保留修改
     await fsWriteFile(path.join(repo, 'note.txt'), 'v1 + staged edit\n');
     await runGit(['add', 'note.txt'], repo);
+    await fsWriteFile(path.join(repo, 'note.txt'), 'unstaged edit\n');
+    await runGit(['restore', '--', 'note.txt'], repo);
+    assert.equal(await readLf(path.join(repo, 'note.txt')), 'v1 + staged edit\n');
     await runGit(['restore', '--staged', 'note.txt'], repo);
     const staged = await runGit(['status', '--porcelain'], repo);
     assert.ok(!staged.stdout.includes('M  note.txt'), '不应再处于已暂存列');
@@ -292,6 +314,14 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     await runGit(['push', '-u', 'origin', 'feature/login'], clone);
     const upstream = await runGit(['rev-parse', '--abbrev-ref', 'feature/login@{upstream}'], clone);
     assert.match(upstream.stdout, /origin\/feature\/login/);
+    const oldHead = (await runGit(['rev-parse', 'HEAD'], clone)).stdout;
+    const oldRemote = (await runGit(['rev-parse', 'origin/main'], clone)).stdout;
+    await runGit(['commit', '--allow-empty', '-m', 'advance main'], seed);
+    await runGit(['push', 'origin', 'main'], seed);
+    assert.equal((await runGit(['rev-parse', 'origin/main'], clone)).stdout, oldRemote);
+    await runGit(['fetch', 'origin'], clone);
+    assert.notEqual((await runGit(['rev-parse', 'origin/main'], clone)).stdout, oldRemote);
+    assert.equal((await runGit(['rev-parse', 'HEAD'], clone)).stdout, oldHead);
   });
 
   await t.test('git-history-archaeology: reflog 记录移动，reset 后可经分支接回，blame 逐行归属', async () => {
@@ -332,8 +362,13 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     // 标记完成后 Git 自动检出中间提交（v3 附近），reflog 应有 bisect 记录
     const midHead = await runGit(['rev-parse', 'HEAD'], repo);
     assert.notEqual(midHead.stdout.trim(), v5.stdout.trim(), 'bisect 应把 HEAD 切到中间候选');
-    // 假设在中间提交测试后标记 bad，Git 继续缩小范围
-    await runGit(['bisect', 'bad'], repo);
+    const expectedBad = (await runGit(['rev-parse', 'main~2'], repo)).stdout.trim();
+    let report = '';
+    for (let tries = 0; tries < 5 && !report.includes('is the first bad commit'); tries++) {
+      const current = await readLf(path.join(repo, 'v.txt'));
+      report = (await runGit(['bisect', current.includes('BUG') ? 'bad' : 'good'], repo)).stdout;
+    }
+    assert.ok(report.includes(expectedBad + ' is the first bad commit'), report);
     await runGit(['bisect', 'reset'], repo);
     const afterReset = await runGit(['rev-parse', 'HEAD'], repo);
     assert.equal(afterReset.stdout.trim(), v5.stdout.trim(), 'bisect reset 应回到原始分支');
@@ -348,6 +383,8 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     // 内容寻址：相同内容 → 相同哈希
     await fsWriteFile(path.join(repo, 'hello.txt'), 'git objects\n');
     await fsWriteFile(path.join(repo, 'copy.txt'), 'git objects\n');
+    const calculated = (await runGit(['hash-object', 'hello.txt'], repo)).stdout.trim();
+    await assert.rejects(runGit(['cat-file', '-e', calculated], repo));
     const h1 = await runGit(['hash-object', '-w', 'hello.txt'], repo);
     const h2 = await runGit(['hash-object', '-w', 'copy.txt'], repo);
     assert.equal(h1.stdout.trim(), h2.stdout.trim());
@@ -358,5 +395,168 @@ test('V1.5 Pro Git 补齐课程：冲突/撤销/stash/标签/变基拣选/协作
     const tree = await runGit(['ls-tree', 'HEAD'], repo);
     assert.match(tree.stdout, /blob/, '提交的树对象应列出 blob');
     assert.match(tree.stdout, /hello\.txt|copy\.txt/);
+  });
+});
+
+test("Git 课程边界由临时仓库的实际索引、引用与文件验证", async (t) => {
+  const sandbox = await mkdtemp(path.join(os.tmpdir(), "git-course-edges-"));
+  t.after(() => rm(sandbox, { recursive: true, force: true }));
+
+  async function newRepo(name) {
+    const repo = path.join(sandbox, name);
+    await runGit(["init", "-b", "main", repo]);
+    await runGit(["commit", "--allow-empty", "-m", "base"], repo);
+    return repo;
+  }
+
+  await t.test("git-ignore-basics: 被排除目录、例外以及停止跟踪", async () => {
+    const repo = await newRepo("ignore");
+    await mkdir(path.join(repo, "out"));
+    await fsWriteFile(path.join(repo, "out", "keep.log"), "keep\n");
+    const rules = path.join(repo, ".gitignore");
+    await fsWriteFile(rules, "out/\n!out/keep.log\n");
+    assert.match((await runGit(["check-ignore", "-v", "out/keep.log"], repo)).stdout, /out\//);
+    await fsWriteFile(rules, "/out/*\n!/out/keep.log\n");
+    const status = (await runGit(["status", "--short", "-uall"], repo)).stdout;
+    assert.match(status, /\?\? out\/keep\.log/);
+    await runGit(["add", "."], repo);
+    await runGit(["commit", "-m", "track exception"], repo);
+    await fsWriteFile(rules, "out/\n");
+    assert.equal((await runGit(["ls-files", "out/keep.log"], repo)).stdout.trim(), "out/keep.log");
+    await runGit(["rm", "--cached", "out/keep.log"], repo);
+    assert.equal((await runGit(["ls-files", "out/keep.log"], repo)).stdout, "");
+    assert.equal(await fsReadFile(path.join(repo, "out", "keep.log"), "utf8"), "keep\n");
+    assert.equal((await runGit(["show", "HEAD:out/keep.log"], repo)).stdout, "keep\n");
+  });
+
+  await t.test("git-worktree: 两个索引、保护未保存工作、移除后保留分支", async () => {
+    const repo = await newRepo("primary");
+    const other = path.join(sandbox, "wt-demo");
+    await runGit(["worktree", "add", "-b", "hotfix-demo", other, "main"], repo);
+    await fsWriteFile(path.join(other, "repair.md"), "fix\n");
+    await runGit(["add", "repair.md"], other);
+    assert.equal((await runGit(["status", "--short"], repo)).stdout, "");
+    assert.match((await runGit(["status", "--short"], other)).stdout, /^A  repair.md/);
+    await assert.rejects(runGit(["worktree", "remove", other], repo));
+    await runGit(["commit", "-m", "repair"], other);
+    await runGit(["worktree", "remove", other], repo);
+    assert.equal((await runGit(["show", "hotfix-demo:repair.md"], repo)).stdout, "fix\n");
+  });
+
+  await t.test("git-interactive-staging: y/n 分开两个 hunk", async () => {
+    const repo = await newRepo("patch");
+    const notes = path.join(repo, "notes.md");
+    const lines = Array.from({ length: 15 }, (_, i) => "line " + (i + 1));
+    await fsWriteFile(notes, lines.join("\n") + "\n");
+    await runGit(["add", "."], repo);
+    await runGit(["commit", "-m", "notes"], repo);
+    lines[0] = "fix";
+    lines[14] = "experiment";
+    await fsWriteFile(notes, lines.join("\n") + "\n");
+    await runGit(["add", "-p", "--", "notes.md"], repo, { input: "y\nn\n" });
+    const staged = (await runGit(["diff", "--staged"], repo)).stdout;
+    const remaining = (await runGit(["diff"], repo)).stdout;
+    assert.match(staged, /^\+fix$/m);
+    assert.doesNotMatch(staged, /experiment/);
+    assert.match(remaining, /^\+experiment$/m);
+    assert.doesNotMatch(remaining, /^\+fix$/m);
+  });
+
+  await t.test("git-rebase-interactive: squash 不改基线、最终树相同", async () => {
+    const repo = await newRepo("rewrite");
+    const base = (await runGit(["rev-parse", "HEAD"], repo)).stdout.trim();
+    for (const value of ["wip", "typo", "finished"]) {
+      await fsWriteFile(path.join(repo, "export.md"), value + "\n");
+      await runGit(["add", "."], repo);
+      await runGit(["commit", "-m", value], repo);
+    }
+    const tree = (await runGit(["rev-parse", "HEAD^{tree}"], repo)).stdout;
+    const oldHead = (await runGit(["rev-parse", "HEAD"], repo)).stdout;
+    const editor = path.join(sandbox, "sequence-editor.cjs");
+    await fsWriteFile(editor, [
+      'const fs = require("node:fs");',
+      'const todo = process.argv[2];',
+      'const lines = fs.readFileSync(todo, "utf8").split("\\n");',
+      'if (!lines[1].startsWith("pick ")) process.exit(1);',
+      'lines[1] = lines[1].replace(/^pick /, "squash ");',
+      'fs.writeFileSync(todo, lines.join("\\n"));',
+    ].join("\n"));
+    await runGit(["rebase", "-i", "HEAD~3"], repo, {
+      env: { GIT_SEQUENCE_EDITOR: "node ../sequence-editor.cjs", GIT_EDITOR: "true" },
+    });
+    assert.equal((await runGit(["rev-list", "--count", "HEAD"], repo)).stdout.trim(), "3");
+    assert.equal((await runGit(["rev-parse", "HEAD~2"], repo)).stdout.trim(), base);
+    assert.equal((await runGit(["rev-parse", "HEAD^{tree}"], repo)).stdout, tree);
+    assert.notEqual((await runGit(["rev-parse", "HEAD"], repo)).stdout, oldHead);
+  });
+
+  await t.test("git-submodules-basics: 克隆后检出父仓库固定的提交", async () => {
+    const dependency = await newRepo("library");
+    const repo = await newRepo("app");
+    const bare = path.join(sandbox, "library.git");
+    await runGit(["clone", "--bare", dependency, bare]);
+    const pinned = (await runGit(["rev-parse", "HEAD"], dependency)).stdout.trim();
+    await runGit(["-c", "protocol.file.allow=always", "submodule", "add", "../library.git", "libs/math"], repo);
+    const index = (await runGit(["ls-files", "--stage", "--", "libs/math"], repo)).stdout;
+    assert.equal(index.trim(), "160000 " + pinned + " 0\tlibs/math");
+    await runGit(["commit", "-m", "pin library"], repo);
+    const copy = path.join(sandbox, "app-copy");
+    await runGit(["clone", repo, copy]);
+    await runGit(["-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive"], copy);
+    const moduleDir = path.join(copy, "libs", "math");
+    assert.equal((await runGit(["rev-parse", "HEAD"], moduleDir)).stdout.trim(), pinned);
+    assert.equal((await runGit(["branch", "--show-current"], moduleDir)).stdout.trim(), "");
+  });
+
+  await t.test("git-hooks-automation: 提交钩子拒绝与 rerere 写回不等于暂存", async () => {
+    const repo = await newRepo("automation");
+    const hooks = path.join(repo, ".githooks");
+    await mkdir(hooks);
+    await fsWriteFile(path.join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    await runGit(["config", "core.hooksPath", ".githooks"], repo);
+    const file = path.join(repo, "choice.txt");
+    await fsWriteFile(file, "base\n");
+    await runGit(["add", "choice.txt"], repo);
+    await assert.rejects(runGit(["commit", "-m", "blocked"], repo));
+    assert.equal((await runGit(["rev-list", "--count", "HEAD"], repo)).stdout.trim(), "1");
+    await runGit(["commit", "--no-verify", "-m", "base text"], repo);
+    await runGit(["config", "--unset", "core.hooksPath"], repo);
+    await runGit(["config", "rerere.enabled", "true"], repo);
+    await runGit(["switch", "-c", "feature"], repo);
+    await fsWriteFile(file, "feature\n");
+    await runGit(["commit", "-am", "feature"], repo);
+    await runGit(["switch", "main"], repo);
+    await fsWriteFile(file, "main\n");
+    await runGit(["commit", "-am", "main"], repo);
+    await runGit(["branch", "repeat-here"], repo);
+    await assert.rejects(runGit(["merge", "feature"], repo));
+    await fsWriteFile(file, "reviewed\n");
+    await runGit(["add", "choice.txt"], repo);
+    await runGit(["commit", "-m", "resolve"], repo);
+    await runGit(["switch", "repeat-here"], repo);
+    await assert.rejects(runGit(["merge", "feature"], repo));
+    assert.equal((await fsReadFile(file, "utf8")).trim(), "reviewed");
+    assert.match((await runGit(["ls-files", "-u", "choice.txt"], repo)).stdout, /\tchoice.txt/);
+  });
+
+  await t.test("git-stash: pop 冲突会保留条目并应用其他路径", async () => {
+    const repo = await newRepo("partial-pop");
+    const write = (name, value) => fsWriteFile(path.join(repo, name), value + "\n");
+    await write("same.txt", "base");
+    await write("other.txt", "base");
+    await runGit(["add", "."], repo);
+    await runGit(["commit", "-m", "base files"], repo);
+    await write("same.txt", "stash edit");
+    await write("other.txt", "stash other");
+    await write("untracked.txt", "keep outside stash");
+    await runGit(["stash", "push", "-m", "both paths"], repo);
+    assert.match((await runGit(["status", "--short"], repo)).stdout, /\?\? untracked.txt/);
+    assert.equal((await runGit(["cat-file", "-t", "stash@{0}"], repo)).stdout.trim(), "commit");
+    await write("same.txt", "new target version");
+    await runGit(["commit", "-am", "target edit"], repo);
+    await assert.rejects(runGit(["stash", "pop"], repo));
+    assert.match((await runGit(["stash", "list"], repo)).stdout, /both paths/);
+    assert.match((await runGit(["ls-files", "-u", "same.txt"], repo)).stdout, /\tsame.txt/);
+    assert.equal((await fsReadFile(path.join(repo, "other.txt"), "utf8")).trim(), "stash other");
   });
 });

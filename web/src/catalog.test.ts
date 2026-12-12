@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { resolveSourcePath, sourceHref } from "./catalog";
 
 describe("源课程导航", () => {
+  it("从专题讲义和配套源码链接返回本地课程", () => {
+    const source = "stages/topics/network/lessons/net-app-http.md";
+    const route = "#/topic/topic-network/net-http-status-lab";
+    expect(sourceHref("net-http-status-lab.md", source)).toBe(route);
+    expect(sourceHref("../examples/net_http_status/com/javaroadmap/network/net_http_status/App.java", source)).toBe(route);
+  });
   it("映射课程与文档，并拒绝损坏和非网页协议", () => {
     expect(
       sourceHref(

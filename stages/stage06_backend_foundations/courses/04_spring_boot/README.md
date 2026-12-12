@@ -16,7 +16,7 @@
 
 1. 你给类打标记：`@Component`/`@Service`（"请把我注册成一个 Bean"）；
 2. Spring 启动时扫描（`@ComponentScan`，`@SpringBootApplication` 自带），创建这些对象放进容器（`ApplicationContext`）；
-3. 谁需要协作对象，**只声明构造器参数**：`public StudentService(StudentRepository repository)`——Spring 装配时自动把 Bean 递进来。注意注入的是**接口**而非实现：这正是课 7 能把 Repository 背后换成 MyBatis 而上层代码不动的前提。
+3. 谁需要协作对象，**只声明构造器参数**：`public StudentService(StudentRepository repository)`——Spring 装配时自动把 Bean 递进来。注意注入的是**接口**而非实现：这正是后续通过适配层接入 MyBatis的前提。
 
 这就是**构造器注入**。为什么坚持构造器注入而不是字段 `@Autowired`：依赖在编译期可见（看构造器签名就知道要什么）、不可变（final）、不依赖 Spring 也能 new（student-api 的 `StudentServiceTest` 沿用课 2 的可测试性论证，`new StudentService(new InMemoryStudentRepository())` 毫秒级跑完——**这就是分层 + 构造器注入换来的可测试性**）。
 
@@ -37,7 +37,7 @@ student/ Student(业务对象) + StudentRepository(接口) + InMemoryStudentRepo
 
 - **Controller** 只做 HTTP ↔ Java 翻译：收 `@RequestBody` DTO、调 Service、返回 DTO/状态码。里面没有 if 业务判断。
 - **Service** 是业务规则唯一所在地：id 生成策略、"学号与姓名注册后不可变"、把 Repository 的 null/异常翻译成业务异常（`StudentNotFoundException`）。
-- **Repository** 只谈存取，签名与 Stage 05 契约逐条一致（6 方法）。
+- **Repository** 只谈存取，在 Stage 05 六个基本操作的基础上增加原子创建与局部更新。
 - **DTO 与业务对象分离**：`StudentCreateDto`（record + Bean Validation 注解）进、`StudentResponse`（record）出，中间是 `Student`。为什么值得多写两个类：HTTP 形状变化不再冲击领域对象，反之亦然；且 DTO 上的校验注解与领域内校验（Student 构造器）各管一段入口。
 
 ## 5. 启动流程与运行环境
@@ -48,7 +48,7 @@ student/ Student(业务对象) + StudentRepository(接口) + InMemoryStudentRepo
 - `Started StudentApiApplication in X seconds`——容器装配完成；
 - 若加了数据库依赖但没配数据源，启动会**直接失败**——Spring Boot 的 fail-fast 是特性不是缺陷（本工程默认零依赖内存版，就是为了这条初学路径）。
 
-**配置文件与运行环境**：`application.properties` 是默认值，`application-{profile}.properties` 是某环境的覆盖值，启动时 `--spring.profiles.active=mysql` 选择。本工程预留了这一机制给课 7 的 MySQL 版本——默认 profile 永远是零依赖内存版。
+**配置与运行环境**：Spring Boot 读取 `application.properties`，本例固定监听端口 8080。当前仅注册内存仓库；课 7 的独立 Mapper 实验从环境变量读取连接信息。
 
 ## 6. 预测运行
 
@@ -75,4 +75,4 @@ curl -i -X POST http://127.0.0.1:8080/api/students -H "Content-Type: application
 
 ## 8. 与后面课程的联系
 
-课 5 逐条实现学生 REST API 并用真实 HTTP 契约测试钉死行为；课 6 集中处理参数校验与异常映射；课 7 把 Repository 的背后从内存换成 MyBatis + MySQL。本课建立的分层骨架，之后每一课都只动其中一层。
+课 5 逐条实现学生 REST API 并用真实 HTTP 契约测试钉死行为；课 6 集中处理参数校验与异常映射；课 7 在独立模块里观察 MyBatis 与 MySQL 的数据访问。

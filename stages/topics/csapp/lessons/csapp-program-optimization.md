@@ -12,12 +12,17 @@
 ## 4. Mental Model：把机制装进一张图
 优化流程：正确性 -> 复杂度 -> 瓶颈 -> 受控实验 -> 验证。
 
+若两个版本只改变数组 length 的读取位置，JIT 可能为它们生成相同的热路径。分别调用两个方法、在计时区间外核对返回的校验和，并轮换测试顺序。不能让版本 B 接着使用版本 A 已累加的 total。
+
 ## 5. Minimal Code：最小示例
 ```java
-// 版本 A：每次迭代都重新计算边界；版本 B：提出循环不变量
+// 分别测试两个替代版本；每次从同一个初值开始。
 for (int i = 0; i < values.length; i++) total += process(values[i]);
+long expected = total;
+total = 0;  // 此片段假设初值为 0
 int n = values.length;
 for (int i = 0; i < n; i++) total += process(values[i]);
+if (total != expected) throw new AssertionError("两个版本结果不同");
 // 测量纪律：同一 JVM、先预热再计时、每个版本跑多轮，记录区间而不是单次值
 ```
 

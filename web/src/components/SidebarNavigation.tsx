@@ -393,6 +393,13 @@ function groupedNavigation(
   // 5. 中部区域 - 资料与底稿
   const resourceItems: NavLeaf[] = [
     {
+      id: "resource-ai-learning",
+      label: "AI 时代学什么",
+      href: "#/document/ai-learning",
+      icon: Lightbulb,
+      active: route.page === "document" && route.id === "ai-learning",
+    },
+    {
       id: "resource-execution-plan",
       label: "学习执行计划",
       href: "#/document/execution-plan",
@@ -408,7 +415,7 @@ function groupedNavigation(
     },
     {
       id: "resource-progress-source",
-      label: "真实进度底稿",
+      label: "公开阶段基线",
       href: "#/document/progress-source",
       icon: ShieldCheck,
       active: route.page === "document" && route.id === "progress-source",

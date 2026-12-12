@@ -36,7 +36,7 @@ public class App {
             if (!heap.isEmpty()) {
                 heap.set(0, last);
                 int i = 0;
-                while (true) { // 自顶向下堆化：与较小子节点交换
+                while (i < heap.size() / 2) { // 只给非叶节点计算子下标，防止乘 2 溢出
                     int l = 2 * i + 1;
                     int r = 2 * i + 2;
                     int smallest = i;
